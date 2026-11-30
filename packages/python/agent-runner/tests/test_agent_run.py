@@ -166,7 +166,14 @@ class AgentRunTest(unittest.TestCase):
         res = json.loads(r.stdout)
         self.assertEqual(res["command"][1:6], ["run", "--no-wait", "--json", "--cwd", str(self.work)])
         self.assertIn("--provider", res["command"])
+        self.assertNotIn("--workspace", res["command"])
         self.assertEqual(self.calls(), [])
+
+    def test_paseo_spawn_reuses_the_given_workspace(self):
+        r = self.run_cli("spawn", "--harness", "paseo", "--cwd", str(self.work), "--prompt", "x",
+                         "--workspace", "wks_project", "--dry-run")
+        command = json.loads(r.stdout)["command"]
+        self.assertEqual(command[command.index("--workspace") + 1], "wks_project")
 
     def test_missing_placeholder_and_unknown_harness_fail_clearly(self):
         r = self.run_cli("spawn", "--harness", "openagents", "--prompt", "x", "--dry-run", check=False)

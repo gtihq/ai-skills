@@ -38,6 +38,16 @@ The run is not done until the verifier's evidence passes or the failing item is 
 - [ ] Every delegated task records its orchestrator, and any nested orchestrator returned per-task evidence.
 - [ ] The report names what was not verified.
 - [ ] No dev server, watcher, or background process is left running.
+- [ ] The cleanup ran: worker chats archived, one-shot chats deleted, clean and merged lane worktrees and lane workspaces removed, and everything kept is in the report with a reason.
+
+## Clean up
+
+Run after the report is written and every result is saved. On Paseo, follow [Paseo cleanup at the end](../harness/adapters.md#paseo-cleanup-at-the-end). On any harness:
+
+- Touch only what this run created, by the ids and paths in `workers.jsonl` and `run.json`.
+- Remove a lane worktree only when `git status --porcelain` is empty and its branch is merged into the target; delete its branch with `git branch -d`, never `-D`.
+- Keep the project workspace, chats still running or waiting for permission, and anything the user asked to keep.
+- Add a `Cleanup` section to the report: archived, deleted, and kept with the reason.
 
 ## MCP orchestrators at the end
 
@@ -46,7 +56,7 @@ Update `~/.gti/maestro/<project>/orchestrators.json` with the final status of ev
 - Close tunnels a worker opened, with `tunnel_close`, and stop anything the workspace started.
 - Do not delete workspace files or routines. They are the shared evidence; deleting them is irreversible and needs permission.
 - Publish the final report to a coordination workspace only when the user asked for it or the run's rules require it. A workspace with other members is outward-facing, so it is a gated action.
-- Keep hosted worker chats and child chats open, like local ones. If the orchestration service bills per seat or per thread, say so in the report.
+- Hosted worker chats and child chats follow the same cleanup as local ones: archive when the service can archive, otherwise leave them open. If the orchestration service bills per seat or per thread, say so in the report.
 
 ## Learn from the run
 

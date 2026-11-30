@@ -162,7 +162,7 @@ def build(spec, mode, a, binary, prompt_file, trace_dir):
     elif mode == "spawn" and not session and assign:
         session = str(uuid.uuid4()) if assign == "uuid" else f"agent-{uuid.uuid4().hex[:12]}"
     values = {"model": a.model, "provider": a.provider, "session": session, "cwd": a.cwd,
-              "trace_dir": str(trace_dir), "title": a.title, "agent": a.agent}
+              "trace_dir": str(trace_dir), "title": a.title, "agent": a.agent, "workspace": getattr(a, "workspace", None)}
     if mode == "resume":
         if not spec.get("resume"):
             raise SystemExit(f"{spec['name']} has no resume command")
@@ -176,7 +176,7 @@ def build(spec, mode, a, binary, prompt_file, trace_dir):
         sess = spec.get("session") or {}
         if session and sess.get("flag"):
             argv += fill(sess["flag"], values)
-        groups = ["model", "provider", "title", "yolo", "isolate", "log"]
+        groups = ["model", "provider", "title", "workspace", "yolo", "isolate", "log"]
         prompt_mode = spec.get("spawn_prompt", spec.get("prompt", "arg"))
     if "model" in groups and a.model and spec.get("model"):
         argv += fill(spec["model"], values)
@@ -184,6 +184,8 @@ def build(spec, mode, a, binary, prompt_file, trace_dir):
         argv += fill(spec["provider"], values)
     if "title" in groups and a.title and spec.get("title"):
         argv += fill(spec["title"], values)
+    if "workspace" in groups and values["workspace"] and spec.get("workspace"):
+        argv += fill(spec["workspace"], values)
     if "yolo" in groups and a.yolo:
         argv += checked(spec.get("yolo"), binary, spec, dropped)
     if "isolate" in groups and a.isolate:
@@ -485,6 +487,7 @@ def session_args(p, resume=False):
     p.add_argument("--harness", required=True, help="id from harnesses.json, or script:<path>")
     p.add_argument("--model"); p.add_argument("--provider"); p.add_argument("--agent", help="openagents: agent to delegate to")
     p.add_argument("--title")
+    p.add_argument("--workspace", help="paseo: existing workspace id to run in, so spawns do not mint a workspace each")
     p.add_argument("--session", required=resume, help="session id to resume, or to assign on spawn")
     p.add_argument("--cwd", help="working folder (default: current)")
     p.add_argument("--prompt"); p.add_argument("--prompt-file")

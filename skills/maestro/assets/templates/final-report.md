@@ -78,9 +78,18 @@ Run kind: `<kind>`. Undo any saved setting with `/maestro preferences forget <ke
 
 ## Chats
 
-| Task | Chat id | Keep for follow-up |
+| Task | Chat id | State after cleanup |
 |---|---|---|
-| `w2.1` | `<id>` | Yes |
+| `w2.1` | `<id>` | Archived; a new prompt unarchives it |
+
+## Cleanup
+
+| Item | Action | Reason |
+|---|---|---|
+| `w2.1` chat | Archived | Done and reviewed |
+| `s1.1` scout chat | Deleted | One-shot, result saved in `tasks/s1.1/result.md` |
+| Lane `lane-a` worktree | Removed with its branch | Clean and merged |
+| Lane `lane-b` worktree | Kept | 2 uncommitted files |
 
 ## Reproduce
 

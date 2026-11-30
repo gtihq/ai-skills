@@ -59,6 +59,7 @@ In this skill:
 - Pull requests, issues, and pushes need the permission the request or the saved `forge` setting gave. Without it, prepare the title and body and list them as pending. The review panel still runs on the local diff, and nothing is posted.
 - The central is not opened. Do not start it or open a browser; the ledger is still written, so the user can run `/maestro central` later.
 - When the budget runs out, stop spawning, finish the current review, and write the report with what is left.
+- Cleanup at the end needs no answer. Archive and delete only what this run created and only when nothing would be lost; keep the rest and list it as pending.
 
 ## Output Location
 
@@ -210,6 +211,10 @@ Maestro must know how to spawn and re-enter a chat in the harness it runs in. De
 Paseo has three access paths: its MCP tools (`paseo-mcp`), the `paseo` CLI (`paseo-cli`), and the daemon API through `@getpaseo/client` (`paseo-api`). Probe them in that order and use the first that works; when none works, Paseo is not available and is not used.
 
 Detection lists every usable path; the user picks the final one. When a saved `adapter` in the run kind's profile or in `defaults` is usable, use it. When exactly one path is usable, use it. When several are usable and nothing is saved, ask once which runtime should run the workers, recommended first (Paseo when available), and save the answer to `defaults.adapter` unless the user says "only this run". See [Choosing the final path](references/harness/adapters.md#choosing-the-final-path).
+
+On Paseo, put every worker in one workspace per project: at intake use Maestro's own workspace when it runs as a Paseo agent, otherwise the one saved in `~/.gti/maestro/<project>/paseo.json`, or create one and save it, then pass it on every spawn (`workspaceId`, CLI `--workspace`). A spawn without it outside a Paseo agent creates a new workspace each time and floods the sidebar. Parallel lanes stay there too: on MCP, Maestro makes a git worktree per lane under `~/.gti/maestro/<project>/worktrees/` and spawns the lane with `workspaceId` plus `cwd`, so each lane is a tab; only the CLI and API fall back to one worktree workspace per lane. See [One Paseo workspace per project](references/harness/adapters.md#one-paseo-workspace-per-project).
+
+When the run finishes, Maestro cleans up what it created: it archives worker chats (a later prompt unarchives them), deletes one-shot chats whose result is saved, and removes lane worktrees and lane workspaces that are clean and merged. Anything with unsaved or unmerged work, still running, or that the user asked to keep stays and goes into the report. See [Paseo cleanup at the end](references/harness/adapters.md#paseo-cleanup-at-the-end).
 
 On Paseo, spawn every worker quiet (`notifyUser: false`, CLI `--no-notify`): the user is not pinged per worker, and `notifyOnFinish` still wakes Maestro. Use `ephemeral: true` (CLI `--ephemeral`) only for one-shot work that needs no review in the same chat, such as a scout, a probe, or a second opinion: the agent archives itself after its result, so save the result at once and record `resumable: false`. Check the host's `agentNotificationControl` and `ephemeralAgents` features first, and spawn without the option on an older host. See [Quiet and ephemeral Paseo workers](references/harness/adapters.md#quiet-and-ephemeral-paseo-workers).
 

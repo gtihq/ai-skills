@@ -12,6 +12,7 @@
 ├── preferences.json
 ├── providers.json
 ├── orchestrators.json
+├── paseo.json
 ├── decisions.jsonl
 ├── audit.jsonl
 ├── tasks/
@@ -50,6 +51,7 @@ These live outside the run report and are read at intake.
 | User | `~/.gti/maestro/providers.json` | Model catalog, limits, health, cooldowns |
 | Project | `~/.gti/maestro/<project>/providers.json` | Project overrides and declared entries |
 | Project | `~/.gti/maestro/<project>/orchestrators.json` | MCP servers found in this run, their role, tools, and status |
+| Project | `~/.gti/maestro/<project>/paseo.json` | The Paseo workspace each host reuses for this project's workers, see [One Paseo workspace per project](adapters.md#one-paseo-workspace-per-project) |
 
 `MAESTRO_HOME` replaces `~/.gti/maestro` when set. They contain no credentials, only provider and model IDs plus health.
 
@@ -140,7 +142,7 @@ Example:
   "constraints": ["Keep the existing auth middleware"],
   "risk": [],
   "budget": {"workersMax": 12, "fixRoundsMax": 2, "wavesMax": 6, "tokenCap": null},
-  "harness": {"name": "paseo", "adapter": "paseo-mcp", "resumable": true, "orchestrator": "paseo", "mcp": ["paseo", "openagents-workspace"]},
+  "harness": {"name": "paseo", "adapter": "paseo-mcp", "resumable": true, "workspaceId": "wks_3f9a1c", "orchestrator": "paseo", "mcp": ["paseo", "openagents-workspace"]},
   "routing": {
     "orchestrator": {"provider": "claude", "model": "claude-opus-5.5", "source": "user"},
     "executor": {"provider": "opencode", "model": "deepseek-v4.1-flash", "source": "user"},
@@ -171,6 +173,8 @@ One JSON object per line, appended when a worker is spawned and updated in place
 | `orchestrator` | MCP spawner or adapter that owns the chat, or `null` |
 | `chat` | Chat or session id, or null |
 | `resumable` | Whether the chat can be prompted again |
+| `worktree`, `branch` | For a parallel lane: the git worktree path and its branch, removed at the end when clean and merged |
+| `archived` | True once the end-of-run cleanup archived the chat; a later prompt unarchives it |
 | `ephemeral` | True for a Paseo ephemeral agent: archived after its first result, so `resumable` is false and the result is in `tasks/<id>/result.md` |
 | `status` | `spawned`, `running`, `done`, `blocked`, `failed`, `cancelled` |
 | `verdict` | `PASS`, `FIX`, `REASSIGN`, `ESCALATE`, or null |

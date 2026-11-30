@@ -97,7 +97,7 @@ Before a wave starts, check every pair of tasks:
 
 When parallel edits are unavoidable, use separate worktrees:
 
-- Paseo: `create_workspace({isolation: "worktree"})`.
+- Paseo MCP: a git worktree per lane under `~/.gti/maestro/<project>/worktrees/<run-id>/<lane>`, spawned in the project workspace with its own `cwd`, so every lane is a tab of one workspace; see [Worktree lanes as tabs](../harness/adapters.md#worktree-lanes-as-tabs). Paseo CLI or API: one worktree workspace per lane (`--new-workspace worktree`), reused by every fix round of that lane.
 - Claude Code: `--worktree <name>`.
 - Codex: `--worktree`.
 - Other CLIs: create a git worktree yourself and run the worker with its `--cwd`.

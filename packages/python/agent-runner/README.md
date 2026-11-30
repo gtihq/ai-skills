@@ -63,7 +63,7 @@ From an installed skill, the same script is at `<skill-dir>/scripts/agent/agent_
 | Command | Action |
 |---------|--------|
 | `agent_run.py list [--json]` | Show every registry harness, its path and version when installed, whether it resumes, and its status |
-| `agent_run.py spawn --harness <id> [--model] [--provider] [--title] [--agent] [--session] --cwd <dir> (--prompt \| --prompt-file) [--trace] [--result] [--timeout] [--yolo] [--isolate] [--extra-args="..."] [--env K=V] [--background] [--dry-run] [--quiet]` | Start a session; exit code is the harness's, 124 on timeout |
+| `agent_run.py spawn --harness <id> [--model] [--provider] [--title] [--workspace] [--agent] [--session] --cwd <dir> (--prompt \| --prompt-file) [--trace] [--result] [--timeout] [--yolo] [--isolate] [--extra-args="..."] [--env K=V] [--background] [--dry-run] [--quiet]` | Start a session; exit code is the harness's, 124 on timeout |
 | `agent_run.py resume --harness <id> --session <id> ...` | Send a new prompt to a recorded session |
 | `agent_run.py models --harness <id> [--provider]` | Run the harness's own model listing command |
 | `agent_run.py smoke --harness <id> [--model] [--out <dir>] [--isolate] [--timeout 300]` | Ask the agent to create `hello.txt` in a scratch git folder; exit code 1 when it does not |

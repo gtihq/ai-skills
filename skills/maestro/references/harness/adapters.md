@@ -32,6 +32,43 @@ Paseo is one runtime with three access paths. Probe them in this order and use t
 - All three paths reach the same daemon, agents, and catalog. An agent id from one path works on the others, so a run that loses its MCP tools can continue the same chats through the CLI or the API.
 - Never store the daemon password. Read it from `PASEO_PASSWORD` or the host string at run time.
 
+## One Paseo workspace per project
+
+A Paseo `create_agent` without `workspaceId`, or a `paseo run` without `--workspace`, made outside a Paseo agent mints a new workspace for the cwd. Every such workspace is a new row in the Paseo sidebar, so a run that spawns this way floods the project with copies of the same branch. Maestro resolves one workspace per project and machine at intake and puts every worker in it.
+
+Resolve it in this order, on each host the run uses:
+
+1. **Maestro is a Paseo agent.** `PASEO_WORKSPACE_ID` is set, or the MCP tools are agent-scoped. Use that workspace: the workers sit next to Maestro's own chat.
+2. **A saved workspace.** `~/.gti/maestro/<project>/paseo.json` names a workspace for this host, and `list_workspaces` or `paseo workspace ls --json --background` still lists it with the repository as its cwd. Use it.
+3. **Create one and save it.** `create_workspace({isolation: "local", path: "<repo>", title: "Maestro"})`, or `paseo workspace create --isolation local --path <repo> --title Maestro --json`. Write its id to `paseo.json` for this host. It is visible in the sidebar; pass `background: true` (`--background`) only when the user asks to hide it.
+
+Then pass it on every spawn: `workspaceId` on `create_agent`, `--workspace <id>` on `paseo run` and on the bundled runner, and `client.workspaces.ref(id).agents.create(...)` on the API. Never spawn a Paseo worker without it, and never use `--new-workspace local`.
+
+- **Parallel lanes stay in the same workspace.** See [Worktree lanes as tabs](#worktree-lanes-as-tabs).
+- **The file.** `paseo.json` is `{"version": 1, "hosts": {"<host id>": {"workspaceId": "wks_...", "cwd": "<repo>", "created": "<ISO time>"}}}`, with `local` as the id of this machine. It holds ids only.
+- **A missing workspace.** When the saved id is no longer listed (the user archived it), create a new one, replace the entry, and say so in one line.
+- **Old copies.** Maestro does not archive workspaces it did not create. When a project already has many workspaces on the same branch, report the count as a pending cleanup for the user.
+
+### Worktree lanes as tabs
+
+A wave whose tasks must not share a checkout runs each lane in its own git worktree. On `paseo-mcp`, the lanes are agent tabs inside the project workspace, not new workspaces: `create_agent` takes `workspaceId` and a `cwd` of its own, and the agent runs in that `cwd` while it is listed in the workspace.
+
+1. Maestro creates the worktree itself, outside the repository:
+
+   ```bash
+   git -C <repo> worktree add -b maestro/<run-id>/<lane> ~/.gti/maestro/<project>/worktrees/<run-id>/<lane> <base>
+   ```
+
+2. It spawns the lane's worker in the project workspace with that folder:
+
+   ```text
+   create_agent({ workspaceId: "<the project workspace>", cwd: "<worktree path>", title: "w2.1 [lane-a] ...", ... })
+   ```
+
+3. Every fix round of the lane goes to the same chat. The integration worker merges the lane branches into the working branch, and [Cleanup at the end](#paseo-cleanup-at-the-end) removes the worktrees.
+
+Record `worktree` (the path) and `branch` in each lane worker's record. The CLI and the API cannot do this: `paseo run --workspace` and `client.workspaces.ref(id).agents.create` both run the agent in the workspace's own folder. On those paths, each lane gets one worktree workspace (`--new-workspace worktree`, or `client.workspaces.create`), reused by its fix rounds and archived at the end. Say in one line that the lanes will show as separate workspaces, and recommend `paseo-mcp` for runs with parallel lanes. The `cwd` placement is read from the Paseo 0.17 source; if a host rejects it or places the agent elsewhere, fall back to a lane workspace and record it in `decisions.jsonl`.
+
 ## Other machines
 
 Paseo and OpenCode can run workers on other machines, so one Maestro run can use a cluster.
@@ -97,10 +134,10 @@ The sections below document each harness for reading and for the MCP paths; the 
 | Harness | Spawn | Reuse the same chat | Model selection | Resumable |
 |---|---|---|---|---|
 | MCP spawner | Its spawn tool | Its send tool with the same id | Its model tool or parameter | When `send` exists |
-| Paseo MCP tools | `create_agent` | `send_agent_prompt` with the same `agentId` | Profiles, then `list_providers` and `list_models` | Yes |
-| Paseo CLI | `paseo run --no-wait --no-notify --json` | `paseo send <agentId>` | `--provider` and `--model` | Yes |
+| Paseo MCP tools | `create_agent` with the project `workspaceId` | `send_agent_prompt` with the same `agentId` | Profiles, then `list_providers` and `list_models` | Yes |
+| Paseo CLI | `paseo run --no-wait --no-notify --json --workspace <id>` | `paseo send <agentId>` | `--provider` and `--model` | Yes |
 | Paseo ephemeral | `create_agent({ephemeral: true})` or `paseo run --ephemeral` | Not possible: it archives itself after its result | Same as the Paseo rows | No |
-| Paseo API | `client.agents.create({config, cwd, prompt})` | `client.agents.ref(id).run(prompt)` | `config.provider` as `provider/model`, `client.providers.listModels` | Yes |
+| Paseo API | `client.workspaces.ref(id).agents.create({config, prompt})` | `client.agents.ref(id).run(prompt)` | `config.provider` as `provider/model`, `client.providers.listModels` | Yes |
 | OpenAgents Coder | `openagents coder delegate --to <agent> --task "<brief>" --json` | `openagents coder chat -p "<review>" --session <id> --json` | `--model`, `openagents coder models list` | Yes, with `--session` |
 | OpenAgents Workspace | No spawn tool in the verified MCP build | Not applicable | Workspace agent config | Coordination only |
 | Claude / Claude Code | `claude -p --session-id <uuid>` | `claude -p --resume <uuid>` | `--model` | Yes |
@@ -129,13 +166,13 @@ create_agent({
   title: "w2.1 Add the CSV serializer",
   provider: "<provider>/<model>",
   initialPrompt: "<the brief>",
-  workspaceId: "<optional>",
+  workspaceId: "<the project workspace>",
   notifyOnFinish: true,
   notifyUser: false
 })
 ```
 
-It returns `agentId` and `workspaceId`. Record both. `notifyUser: false` keeps the worker from pinging the user while `notifyOnFinish` still wakes Maestro; see [Quiet and ephemeral Paseo workers](#quiet-and-ephemeral-paseo-workers).
+It returns `agentId` and `workspaceId`. Record both. `workspaceId` is the one from [One Paseo workspace per project](#one-paseo-workspace-per-project); leaving it out outside a Paseo agent creates a new workspace for every worker. `notifyUser: false` keeps the worker from pinging the user while `notifyOnFinish` still wakes Maestro; see [Quiet and ephemeral Paseo workers](#quiet-and-ephemeral-paseo-workers).
 
 Reuse:
 
@@ -143,7 +180,7 @@ Reuse:
 send_agent_prompt({ agentId: "<agentId>", prompt: "<review or fix>" })
 ```
 
-Check progress with `get_agent_status` or `get_agent_activity`. Cancel a stalled turn with `cancel_agent`, and keep the agent for a follow-up. Do not detach or archive it; only an ephemeral agent archives itself.
+Check progress with `get_agent_status` or `get_agent_activity`. Cancel a stalled turn with `cancel_agent`, and keep the agent for a follow-up. Do not detach it, and do not archive it while the run is open; [Cleanup at the end](#paseo-cleanup-at-the-end) archives it when the run finishes.
 
 Model selection:
 
@@ -159,7 +196,7 @@ Paseo defaults `notifyOnFinish` to true for agent-scoped calls. Finish the turn 
 Spawn without waiting:
 
 ```bash
-paseo run --no-wait --no-notify --json --title "w2.1 Add the CSV serializer" --provider <provider> --model <model> "<brief>"
+paseo run --no-wait --no-notify --json --workspace <workspaceId> --title "w2.1 Add the CSV serializer" --provider <provider> --model <model> "<brief>"
 ```
 
 The JSON result contains the agent id. Record it.
@@ -170,7 +207,7 @@ Reuse:
 paseo send <agentId> --prompt-file ~/.gti/maestro/<project>/tasks/w2.1/review-prompt.md
 ```
 
-Discover ids with `paseo ls --json`. Use `--host` for a remote daemon, and `--workspace` or `--new-workspace worktree` for isolation.
+Discover ids with `paseo ls --json`. Use `--host` for a remote daemon. `--workspace` is required on every spawn, as in [One Paseo workspace per project](#one-paseo-workspace-per-project); `--new-workspace worktree` is only for a parallel lane. The bundled runner takes the same id as `agent_run.py spawn --harness paseo --workspace <workspaceId>`.
 
 Wait for a turn with `paseo wait <agentId> --timeout <seconds>`, read it with `paseo logs <agentId> --tail 20`, and check the provider environment with `paseo provider diagnostic <provider> --json`.
 
@@ -210,6 +247,25 @@ Both options are recent and gated per host. Before the first spawn on a host:
 - A host without the feature answers with an error that asks to update the host. Do not retry the same call. Spawn again without that option: drop `notifyUser` (the user will see notifications, which is acceptable), and replace `ephemeral` with a normal agent spawned with `notifyUser: false` when that is supported. Record the fallback in `decisions.jsonl` and say it in one line.
 - Never upgrade a host yourself. A host that needs an update is a pending item for the user.
 
+## Paseo cleanup at the end
+
+A run leaves nothing behind in the Paseo sidebar except the project workspace. After the final report is written and every result is saved under `tasks/<id>/`, Maestro cleans up what this run created, and only that: every id it touches must be in this run's `workers.jsonl` or `run.json`.
+
+| What the run created | At the end | MCP | CLI |
+|---|---|---|---|
+| Worker chats (build, fix, review, integration) | Archive | `archive_agent` | `paseo archive <id>` |
+| One-shot chats spawned without `ephemeral` (scout, probe, second opinion) on a host that lacked it | Delete, since the result is saved | `archive_agent` (no delete tool) | `paseo delete <id>` |
+| Ephemeral agents | Nothing; they removed themselves | - | - |
+| Lane worktrees Maestro made | Remove when clean and merged | Shell | `git worktree remove <path>`, then `git branch -d maestro/<run-id>/<lane>` |
+| Lane worktree workspaces (CLI and API fallback) | Archive when clean and merged; Paseo deletes the folder it owns | `archive_workspace` | `paseo workspace archive <id>` |
+| The project workspace | Keep; the next run reuses it | - | - |
+
+- **Archived chats are still reusable.** Sending a prompt to an archived agent unarchives it, so a later review or follow-up still reaches the same chat by its id. Record `archived: true` in the worker record.
+- **Never lose work.** Before removing a worktree or archiving a worktree workspace, check `git -C <path> status --porcelain` is empty and `git merge-base --is-ancestor <lane branch> <target branch>` holds. If either fails, keep it and list it as pending with the path and the reason. `git branch -d` refuses an unmerged branch; never use `-D`.
+- **Skip what is still live.** An agent that is running, waiting for a permission answer, or that the user said to keep ("deixa aberto", "keep it") stays as it is and goes into the report.
+- **Cancelled or failed runs.** Clean up the same way, but keep every worktree with changes and every chat whose result was not saved.
+- **Report it.** The final report lists what was archived, what was deleted, and what was kept and why.
+
 ## Paseo API
 
 Use the API only when the session has no Paseo MCP tools and `paseo` is not on PATH, but the daemon is reachable. It is the TypeScript client `@getpaseo/client` over the daemon WebSocket, and it needs Node.js 22 or newer.
@@ -235,9 +291,9 @@ await client.connect();
 await client.providers.waitForReady({ cwd: process.cwd() });
 const models = await client.providers.listModels("<provider>", { cwd: process.cwd() });
 
-const agent = await client.agents.create({
+// Spawn inside the project workspace; client.agents.create without it mints a new one
+const agent = await client.workspaces.ref("<workspaceId>").agents.create({
   config: { provider: "<provider>/<model>" },
-  cwd: "<project root>",
   title: "w2.1 Add the CSV serializer",
   prompt: "<the brief>",
 });

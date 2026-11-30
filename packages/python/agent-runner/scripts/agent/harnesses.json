@@ -445,6 +445,10 @@
                 "--title",
                 "{title}"
             ],
+            "workspace": [
+                "--workspace",
+                "{workspace}"
+            ],
             "prompt": "arg",
             "log": "stdout",
             "async": true,
@@ -454,7 +458,7 @@
                 "{provider}",
                 "--json"
             ],
-            "notes": "Returns at once with the agent id; the agent keeps running in the Paseo daemon. --provider takes provider or provider/model. List providers with paseo provider ls --json."
+            "notes": "Returns at once with the agent id; the agent keeps running in the Paseo daemon. --provider takes provider or provider/model. List providers with paseo provider ls --json. Without --workspace, a run outside a Paseo agent mints a new workspace for the cwd, so pass the project's workspace id on every spawn."
         },
         "openagents": {
             "name": "OpenAgents Coder",
