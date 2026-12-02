@@ -66,3 +66,4 @@ One row per recurring failure pattern. Read the reference file before acting on 
 | 60 | Stale capacity threshold or a limit sized from an average | Recompute thresholds when the limit changes and size caps from measured peaks and blocked operations | `../areas/grafana.md`, `../areas/performance.md` |
 | 61 | Post-reboot or post-deploy process assumed up | Verify the application process came back outside the init manager and run the named user checks before closing | `../operate/04-change.md` |
 | 62 | An unowned or single-operator step | Name an owner and a backup, record the handoff, and do not schedule a risky change without coverage | `../areas/plans.md` |
+| 63 | Encoded command sent to a host | Send plain text through the tool's script input or stdin so the approver reads what runs; use filter inputs or the write tool when a read-only tool refuses shell syntax | `../operate/02-access.md` |

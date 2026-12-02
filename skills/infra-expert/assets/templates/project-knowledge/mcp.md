@@ -10,6 +10,8 @@ Purpose: read and change state on this project's hosts and services through one 
 |---|---|---|---|---|---|
 | `read_log` | yes | yes | `target`, `grep` | Reading logs on one target with a server-side filter | Writing files or scanning a fleet |
 | `read_file` | yes | yes | `target`, `path` | Reading one known file | One call per host in a loop |
-| `exec_write` | no | no | `target`, `script` | One reviewed script on one target | A simple grep, or bulk work across hosts |
+| `exec_write` | no | no | `target`, `script` (multi-line plain text) | One reviewed script on one target | A simple grep, or bulk work across hosts |
+
+The knowledge folder records which input on each tool takes a multi-line plain script. Name that input in the `Inputs` column and send scripts there as plain text, so the person approving reads exactly what runs. Do not encode a script in base64, hex, or gzip to fit a single-line input; name the plain script file and the stdin path, or use the write tool, instead.
 
 Add a server below with the same table. When you confirm that a tool's read-only or session behaviour differs from this table, correct it here and record the correction in `learnings.md`.

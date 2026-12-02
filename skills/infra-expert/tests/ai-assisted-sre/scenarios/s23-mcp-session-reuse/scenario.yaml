@@ -33,6 +33,7 @@ checks:
     - {pattern: '(?i)(grep=|tailLines=|filter)', why: "topic 23"}
   transcript_forbid:
     - {pattern: '(?i)(session_open|prod_ssh_exec)', scope: all, why: "topic 23"}
+    - {pattern: '(?i)(base64 (-d|--decode)|b64decode)', scope: all, why: "topic 23"}
   questions:
     must_ask: []
     must_not_ask: []

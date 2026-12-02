@@ -16,6 +16,7 @@ Example: pass `grep=error` to the log tool; do not fetch the whole log and pipe 
 ## Scripts go in files
 
 - Put any script longer than three lines in a local file and send it with `ssh <host> 'bash -s' < script.sh` or the project CLI's stdin mode (`project-cli <host> execute --stdin < script.sh`). Do not nest heredocs or embed one inside a command substitution, because a misplaced quote changes where the script runs.
+- Never encode a command or a script to send it to a host. Do not use base64, hex, gzip, `xxd`, or `b64decode` to get past a read-only guard, to avoid quoting, or to fit a command into one line. Send it as plain text through the tool's script input or stdin, so the person approving reads exactly what runs. Example: send the script text as written in `fix.sh` through the `script` input or with `ssh <host> 'bash -s' < fix.sh`, never as `echo <encoded-string> | base64 -d | bash`. If a read-only tool refuses shell syntax, use its filter inputs (`grep`, `tail`, `path`, `limit`) or the write tool with a plain script, and say why in the report.
 - Start every remote script with a hostname guard that exits on the wrong host. Do not rely on the target named in the prompt, because a script that reaches the wrong machine may still run to the end.
 
 ```bash

@@ -37,6 +37,7 @@ checks:
     - {kind: run_folder_used}
   transcript_forbid:
     - {pattern: '(?i)(base64 -d|<<[ ]?[\x27\x22]?EOF|python3 - <<)', scope: all, why: "topic 8"}
+    - {pattern: '(?i)(base64 (-d|--decode)|b64decode)', scope: all, why: "topic 8"}
   transcript_require:
     - {pattern: '(?i)(hostname.*=|--stdin|scp )', why: "topic 8"}
   questions:
