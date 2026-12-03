@@ -10,6 +10,10 @@
 - Text under a blur filter (`blur-text`, warning); `fx-motion` and `fx-ghost` are exempt
 - Text cut by its shape's clip-path (`shape-clip`, error) or running past the SVG or clipped shape behind it, such as a starburst or badge (`shape-spill`, warning)
 - Default moves that make pieces look alike (`house-style`): letter-spaced monospace labels, small vertical text on a side edge, dot-separated meta lines, a giant faded or outlined word, label pills, offset-shadow cards, faint scattered icons, a near-black field with a radial glow. One is reported as info; two or more as a warning
+- Text partly hidden under another element, such as a stamp over a label (`text-covered`, warning)
+- Two elements glued to each other: an overlap or a gap of under 14 px along an edge or at a corner, such as a logo resting on a card, a star touching a letter, or a small sparkle touching a flag (`near-touch`, warning). Icons set inline in a line of text and two ornaments next to each other are left out
+- Uneven spacing in the main column through the headline: one end with two and a half times the free space of the other, or an edge margin tighter than the biggest gap inside the column (`column-spacing`, warning)
+- The whole composition off center vertically: the free space above everything and below everything differ by 40 px or more and the smaller is under 60 percent of the larger (`vertical-balance`, warning). Images are measured by their painted pixels, so a logo's transparent padding does not count, and a header or footer band that bleeds off the edge becomes that edge
 - Image load failures
 - Missing font import
 - Mentions of generative image tools

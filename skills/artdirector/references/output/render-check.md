@@ -26,6 +26,10 @@ Fix these, and only these:
 | Crooked construction | Window rows not straight, uneven gaps, parts rotated by different amounts, barcode bars of uneven width or angle | Rebuild the repeated parts on one grid; build a barcode as one upright SVG with integer bars, or drop it |
 | Text not fitting its shape | Letters cut by a starburst's points or running past a badge or bubble (audit `shape-clip`, `shape-spill`) | Shrink the text to 70 percent of the shape's inner size, or grow the shape |
 | Stray marks | Strokes, sparkles, or "motion lines" floating near the edge, attached to nothing | Attach them to the object they describe, or delete them |
+| Covered text | A sticker, stamp, or badge hides part of a label (audit `text-covered`) | Move one of them so every letter shows |
+| Glued elements | A logo resting on a card's edge, a corner kissing a headline, a star touching a letter, a sparkle touching a flag or a card (audit `near-touch`) | Overlap them clearly (a fifth of the smaller one or more) or keep 24 px or more between them |
+| Uneven spacing | The column starts low because a badge or disc pushes it, and its last line sits on the bottom edge (audit `column-spacing`) | Balance the free space above and below; move the badge beside the column or into its flow |
+| Off-center composition | Lots of room above everything and the last line near the bottom edge, or the reverse (audit `vertical-balance`) | Move the whole group by the amount the audit gives, or tighten the gaps inside |
 | Default moves | Audit `house-style` lists two or more | Delete all but the one that carries meaning; do not replace them with other filler |
 | Collisions | An ornament touching a letter, text over a busy area without contrast | Move the ornament or add a scrim |
 | Blurred type | Text under `filter: blur()` (audit `blur-text`) | Hide it with tape, a sticker, or "?" letters |

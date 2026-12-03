@@ -4,7 +4,10 @@ import { dirname } from "node:path";
 import type { ArtworkVariant } from "../core";
 import { HtmlDocument, UnifiedRenderer } from "../renderer";
 import { HouseStyle } from "./HouseStyle";
+import { Overlap } from "./Overlap";
+import { Painted } from "./Painted";
 import { ShapeFit } from "./ShapeFit";
+import { Spacing } from "./Spacing";
 
 /**
  * One audit finding.
@@ -78,6 +81,7 @@ export namespace ArtworkAudit {
 
         try {
             const inspection = await owned.inspect(html, async (page) => {
+                await page.evaluate(Painted.mark, Painted.Attribute);
                 const layout = await page.evaluate((): {
                     overflowX: boolean;
                     overflowY: boolean;
@@ -194,7 +198,9 @@ export namespace ArtworkAudit {
                 return {
                     ...layout,
                     tics: await page.evaluate(HouseStyle.scan),
-                    shapes: await page.evaluate(ShapeFit.scan)
+                    shapes: await page.evaluate(ShapeFit.scan),
+                    overlap: await page.evaluate(Overlap.scan, Overlap.TouchBand),
+                    spacing: await page.evaluate(Spacing.scan)
                 };
             }, dirname(htmlPath), root);
 
@@ -247,6 +253,8 @@ export namespace ArtworkAudit {
             }
 
             findings.push(...ShapeFit.findings(inspection.shapes));
+            findings.push(...Overlap.findings(inspection.overlap));
+            findings.push(...Spacing.findings(inspection.spacing));
             findings.push(...HouseStyle.findings(inspection.tics));
 
             for (const image of inspection.images) {

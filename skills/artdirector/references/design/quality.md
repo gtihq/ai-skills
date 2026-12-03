@@ -30,6 +30,7 @@ Never:
 - A layout of small facts on a dark field with no picture.
 - Text cut by or spilling out of its shape (audit `shape-clip`, `shape-spill`).
 - Decoration floating far from what it is about.
+- A logo or badge glued to a neighbor's edge or corner, a stamp covering a label, or a column pushed down so its last line sits on the bottom edge (audit `near-touch`, `text-covered`, `column-spacing`).
 - Claiming success before HTML is written and rendered.
 - Freehand characters, mascots, people, or animals.
 - Crooked repeated parts: windows, rows, or bars placed by eye.

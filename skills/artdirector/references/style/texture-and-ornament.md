@@ -43,7 +43,8 @@ A flat field is fine when the hero fills the board. Texture belongs on a field t
 - **Color:** ornaments use the accent or a neutral, never a new color.
 - **Placement:** cluster near the hero or along the edges; leave the headline's area clean.
 - **Purpose:** every ornament either frames the hero, points to something, or carries a fact (price, date, category, handle). If you cannot say which, delete it.
-- **Attached, not floating:** an ornament touches or points at what it is about. Marks floating alone near an edge read as dirt.
+- **Attached, not floating:** an ornament points at what it is about. Marks floating alone near an edge read as dirt.
+- **Clear of shapes:** a sparkle, star, or icon keeps 24 px or more from flags, cards, and letters, or sits clearly on top of them. A sparkle grazing a flag's edge looks misplaced.
 
 ## Precision objects
 

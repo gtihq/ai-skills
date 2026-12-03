@@ -86,5 +86,9 @@ Inflated 3D lettering and one glossy object on a bright gradient with rays or fa
 - **Margins:** 56 to 80 px for small text on 1080 px wide boards; display type and photos may bleed.
 - **Bleed or clear, never near:** an element either clears the edge by the margin or crosses it by a clear amount (a fifth of a letter or more). A headline that ends 0 to 40 px from the edge looks like an accident. Fit display lines to the padded column with `data-fit`, and mark intended bleeds with `data-bleed`.
 - **Breathing room around the hero:** ornaments (moons, stars, stickers) do not touch letters; keep 24 px or more between them, or overlap them clearly.
+- **Clear or overlap, never kiss:** a logo, badge, or sticker either sits 24 px or more from its neighbor or overlaps it by a fifth of its size or more. A logo resting on a card's edge or touching the headline's corner looks glued on by accident.
+- **Even rhythm:** the free space above the main column and below it are about equal, and no edge margin is tighter than the biggest gap inside the column. Place badges, discs, and stickers beside the column or inside its flow so they do not push the headline down and squeeze the last line against the edge.
+- **Centered as a whole:** the free space above the topmost element and below the lowest one is about equal. Measure the logo by its drawing, not its padded file.
+- **Nothing hides text:** a sticker or stamp may overlap a picture or a frame, never the letters of a label someone has to read.
 - **Reading order:** hero, headline, offer or date, call to action, brand. Size and contrast must follow that order.
 - **Variants:** when you deliver several variants, use a different structure or a different hero treatment in each.

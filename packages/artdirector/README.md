@@ -35,7 +35,7 @@ npm run dev -- help
 | `src/session/` | Per-chat project scope, context resolution, studio scope (every art in a chat), the mood board, and the guidelines that outlive chats |
 | `src/server/` | Local studio HTTP API and the per-project studio lock |
 | `src/renderer/` | ClickClick and Playwright renderer |
-| `src/audit/` | Deterministic rendering checks, text-in-shape fit (`ShapeFit`), and the default moves that make pieces look alike (`HouseStyle`) |
+| `src/audit/` | Deterministic rendering checks, text-in-shape fit (`ShapeFit`), covered and glued elements (`Overlap`), column spacing and vertical balance (`Spacing`), painted image bounds (`Painted`), and the default moves that make pieces look alike (`HouseStyle`) |
 | `src/design/` | Quality floor, directions, and formats |
 | `src/techniques/` | Composition technique packs |
 | `src/templates/` | Template catalog, token defaults, image copying, and the effects loader |

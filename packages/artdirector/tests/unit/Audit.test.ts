@@ -94,3 +94,111 @@ describe("audit: text inside shapes", () => {
         expect(findings.some((item) => item.id === "shape-clip" || item.id === "shape-spill")).toBe(false);
     });
 });
+
+describe("audit: overlaps and spacing", () => {
+    // A 1x1 opaque PNG, stretched: the logo's painted area is its whole box.
+    const dot = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    it("warns when a stamp covers the end of a vertical label", async () => {
+        const findings = await audit("covered", `
+            .ticket { position: absolute; left: 80px; top: 230px; width: 920px; height: 540px; background: #e0301f; }
+            .stub { position: absolute; right: 0; top: 0; width: 200px; height: 100%; display: flex; align-items: center; justify-content: center; }
+            .stub span { writing-mode: vertical-rl; transform: rotate(180deg); font: 700 60px Arial; color: #ffb43c; }
+            .stamp { position: absolute; left: 520px; top: 660px; padding: 20px 40px; background: #ffb43c; font: 700 90px Arial; transform: rotate(-9deg); }
+        `, `<div class="ticket"><div class="stub"><span>SEU LUGAR</span></div></div><div class="stamp">LIBERADO!</div>`);
+
+        expect(findings.find((item) => item.id === "text-covered")?.message).toMatch(/SEU LUGAR.*div\.stamp/);
+    });
+
+    it("warns when a logo rests on a card's edge, and not when it clears it or overlaps it clearly", async () => {
+        const card = ".card { position: absolute; left: 80px; top: 230px; width: 920px; height: 540px; background: #e0301f; }";
+        const glued = await audit("glued", `${card} .logo { position: absolute; left: 340px; top: 110px; width: 400px; height: 126px; }`,
+            `<img class="logo" src="${dot}" alt=""><div class="card"></div>`);
+        const apart = await audit("apart", `${card} .logo { position: absolute; left: 340px; top: 60px; width: 400px; height: 126px; }`,
+            `<img class="logo" src="${dot}" alt=""><div class="card"></div>`);
+        const tucked = await audit("tucked", `${card} .logo { position: absolute; left: 340px; top: 160px; width: 400px; height: 126px; }`,
+            `<img class="logo" src="${dot}" alt=""><div class="card"></div>`);
+
+        expect(glued.find((item) => item.id === "near-touch")?.message).toMatch(/overlap by only 6px/);
+        expect(apart.some((item) => item.id === "near-touch")).toBe(false);
+        expect(tucked.some((item) => item.id === "near-touch")).toBe(false);
+    });
+
+    it("ignores the empty line box of a tightly stacked word", async () => {
+        const findings = await audit("stacked", `
+            .a, .b { position: absolute; left: 100px; margin: 0; font: 900 160px Arial; line-height: 1.4; }
+            .a { top: 300px; } .b { top: 470px; }
+        `, `<p class="a">HOJE</p><p class="b">LIVE</p>`);
+
+        expect(findings.some((item) => item.id === "text-covered")).toBe(false);
+    });
+
+    it("warns when a badge pushes the column down and the last line sits on the bottom edge", async () => {
+        const findings = await audit("lopsided", `
+            .disc { position: absolute; right: 60px; top: 50px; width: 300px; height: 300px; border-radius: 50%; background: #cde; }
+            .stack { position: absolute; left: 0; right: 0; top: 590px; text-align: center; }
+            h1 { margin: 0; font: 900 200px Arial; line-height: 1; }
+            p { margin: 40px 0 0; font: 700 44px Arial; }
+            .pill { display: inline-block; margin-top: 30px; padding: 16px 40px; border: 4px solid #cf0; font: 700 40px Arial; }
+        `, `<div class="disc"></div><div class="stack"><h1>LIVE!</h1><p>Ingressos, hotel e novidades!</p><span class="pill">AO VIVO</span></div>`);
+
+        expect(findings.find((item) => item.id === "column-spacing")?.message).toMatch(/free at one end/);
+    });
+
+    it("warns when a small sparkle touches a flag, and ignores an icon inside a line of text", async () => {
+        const sparkle = '<svg viewBox="0 0 24 24"><path d="M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0z" fill="#ffd84a"/></svg>';
+        const findings = await audit("sparkle", `
+            .flag { position: absolute; left: 96px; top: 100px; width: 200px; height: 440px; background: #ff5fa2; }
+            .st { position: absolute; left: 70px; top: 170px; width: 34px; height: 34px; }
+            p { position: absolute; left: 300px; top: 900px; margin: 0; font: 700 40px Arial; }
+            p svg { width: 44px; height: 44px; vertical-align: middle; }
+        `, `<div class="flag"></div>${sparkle.replace("<svg", '<svg class="st"')}<p>valeu demais, matilha! ${sparkle}</p>`);
+
+        const touching = findings.filter((item) => item.id === "near-touch").map((item) => item.message);
+        expect(touching).toHaveLength(1);
+        expect(touching[0]).toMatch(/div\.flag and svg\.st|svg\.st and div\.flag/);
+    });
+
+    it("warns when a logo's corner kisses the headline's corner", async () => {
+        const findings = await audit("corner", `
+            h1 { position: absolute; left: 160px; top: 230px; margin: 0; font: 900 140px Arial; line-height: 1; }
+            .logo { position: absolute; left: 950px; top: 60px; width: 120px; height: 170px; }
+        `, `<h1>HOJE TEM</h1><img class="logo" src="${dot}" alt="">`);
+
+        expect(findings.find((item) => item.id === "near-touch")?.message).toMatch(/img\.logo.*h1|h1.*img\.logo/);
+    });
+
+    it("accepts a balanced column and a band that bleeds off the bottom", async () => {
+        const findings = await audit("balanced", `
+            .stack { position: absolute; left: 0; right: 0; top: 260px; text-align: center; }
+            h1 { margin: 0; font: 900 200px Arial; line-height: 1; }
+            p { margin: 40px 0 0; font: 700 44px Arial; }
+            .band { position: absolute; left: 0; right: 0; bottom: 0; height: 160px; background: #222; }
+        `, `<div class="stack"><h1>LIVE!</h1><p>Ingressos, hotel e novidades!</p></div><div class="band"></div>`);
+
+        expect(findings.some((item) => item.id === "column-spacing")).toBe(false);
+    });
+});
+
+describe("audit: vertical balance", () => {
+    // The top half of this logo is transparent padding; only the bottom half paints.
+    const padded = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect y="100" width="400" height="100" fill="#e0301f"/></svg>').toString("base64")}`;
+
+    it("measures a padded logo by what it paints and warns when the whole piece sits low", async () => {
+        const findings = await audit("low", `
+            .logo { position: absolute; left: 340px; top: 30px; width: 400px; height: 200px; }
+            .card { position: absolute; left: 80px; top: 280px; width: 920px; height: 760px; background: #e0301f; }
+        `, `<img class="logo" src="${padded}" alt=""><div class="card"></div>`);
+
+        expect(findings.find((item) => item.id === "vertical-balance")?.message).toMatch(/130px free above everything and 40px below/);
+    });
+
+    it("stays quiet when the composition is centered", async () => {
+        const findings = await audit("centered", `
+            .logo { position: absolute; left: 340px; top: -20px; width: 400px; height: 200px; }
+            .card { position: absolute; left: 80px; top: 230px; width: 920px; height: 770px; background: #e0301f; }
+        `, `<img class="logo" src="${padded}" alt=""><div class="card"></div>`);
+
+        expect(findings.filter((item) => item.id === "vertical-balance").map((item) => item.message)).toEqual([]);
+    });
+});
