@@ -29,6 +29,7 @@ Never:
 - Two or more of the default moves on one board: tracked monospace labels, small vertical edge text, dot-separated meta lines, a giant faded word behind, label pills, offset-shadow cards, faint scattered icons, near-black with one glow (audit `house-style`; see [../style/visual-language.md](../style/visual-language.md)).
 - A layout of small facts on a dark field with no picture.
 - Text cut by or spilling out of its shape (audit `shape-clip`, `shape-spill`).
+- A headline wider than its box or than the card it sits on, so it leaks past the card and loses its centering (audit `text-overflow`, `panel-spill`).
 - Decoration floating far from what it is about.
 - A logo or badge glued to a neighbor's edge or corner, a stamp covering a label, or a column pushed down so its last line sits on the bottom edge (audit `near-touch`, `text-covered`, `column-spacing`).
 - Claiming success before HTML is written and rendered.

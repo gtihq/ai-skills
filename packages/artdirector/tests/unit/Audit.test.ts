@@ -93,6 +93,31 @@ describe("audit: text inside shapes", () => {
 
         expect(findings.some((item) => item.id === "shape-clip" || item.id === "shape-spill")).toBe(false);
     });
+
+    it("fails when a centered headline is wider than its box and runs out of the card behind it", async () => {
+        const findings = await audit("voucher", `
+            .artboard { background: #8a5cff; }
+            .card { position: absolute; left: 48px; top: 48px; width: 984px; height: 984px; background: #fff8e6; border-radius: 30px; }
+            .top { position: absolute; left: 64px; right: 64px; top: 120px; text-align: center; }
+            h1 { margin: 0; font: 900 196px/.9 Arial; color: #ff3d8b; -webkit-text-stroke: 7px #2b1650; paint-order: stroke fill; }
+        `, `<div class="card"></div><div class="top"><h1>VOUCHER</h1></div>`);
+
+        expect(findings.find((item) => item.id === "text-overflow")?.message).toMatch(/past its right edge, so it is no longer centered/);
+        expect(findings.find((item) => item.id === "panel-spill")?.message).toMatch(/past the right edge of div\.card/);
+    });
+
+    it("accepts a headline that fits its card, and does not take a stamp over a label for its card", async () => {
+        const findings = await audit("voucher-fits", `
+            .artboard { background: #8a5cff; }
+            .card { position: absolute; left: 48px; top: 48px; width: 984px; height: 984px; background: #fff8e6; }
+            .top { position: absolute; left: 64px; right: 64px; top: 120px; text-align: center; }
+            h1 { margin: 0; font: 900 150px/.9 Arial; }
+            .label { position: absolute; left: 370px; top: 600px; margin: 0; font: 40px Arial; }
+            .stamp { position: absolute; left: 300px; top: 610px; width: 340px; height: 30px; background: #e0306f; }
+        `, `<div class="card"></div><div class="top"><h1>VOUCHER</h1></div><p class="label">PATRONO</p><span class="stamp"></span>`);
+
+        expect(findings.some((item) => item.id === "text-overflow" || item.id === "panel-spill")).toBe(false);
+    });
 });
 
 describe("audit: overlaps and spacing", () => {

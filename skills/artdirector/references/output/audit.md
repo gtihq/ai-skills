@@ -9,6 +9,8 @@
 - Story copy inside the top 210 px or bottom 250 px app chrome (`safe-zone`, warning)
 - Text under a blur filter (`blur-text`, warning); `fx-motion` and `fx-ghost` are exempt
 - Text cut by its shape's clip-path (`shape-clip`, error) or running past the SVG or clipped shape behind it, such as a starburst or badge (`shape-spill`, warning)
+- A line wider than its own box, so it runs off one side and a centered headline stops being centered (`text-overflow`, error)
+- Text running out of the card, ticket, or coupon drawn behind it, a filled box that sits inside the board with a margin (`panel-spill`, error). A stamp painted over the text is not its card
 - Default moves that make pieces look alike (`house-style`): letter-spaced monospace labels, small vertical text on a side edge, dot-separated meta lines, a giant faded or outlined word, label pills, offset-shadow cards, faint scattered icons, a near-black field with a radial glow. One is reported as info; two or more as a warning
 - Text partly hidden under another element, such as a stamp over a label (`text-covered`, warning)
 - Two elements glued to each other: an overlap or a gap of under 14 px along an edge or at a corner, such as a logo resting on a card, a star touching a letter, or a small sparkle touching a flag (`near-touch`, warning). Icons set inline in a line of text and two ornaments next to each other are left out
