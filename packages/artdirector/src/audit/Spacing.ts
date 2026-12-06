@@ -10,6 +10,8 @@ export interface ColumnSpacing {
     bottom: number;
     /** Gaps between consecutive blocks in the column, top to bottom. */
     gaps: number[];
+    /** Heights of the blocks in the column, top to bottom, with blocks that overlap merged into one. */
+    heights: number[];
     /** The first and last blocks, for the message. */
     first: string;
     last: string;
@@ -22,6 +24,18 @@ export interface SpacingScan {
     /** Free px above the topmost content and below the lowest content; null when content bleeds off both. */
     board: { top: number; bottom: number } | null;
     column: ColumnSpacing | null;
+    /** Font size of the biggest text on the board, in px; 0 when there is no text. */
+    headline: number;
+}
+
+/**
+ * One size of a piece, for comparing the spacing rhythm across sizes.
+ */
+export interface FormatRhythm {
+    id: string;
+    width: number;
+    height: number;
+    spacing: SpacingScan;
 }
 
 /**
@@ -136,7 +150,8 @@ export namespace Spacing {
         if (!headline) {
             return {
                 board: whole,
-                column: null
+                column: null,
+                headline: 0
             };
         }
 
@@ -172,7 +187,8 @@ export namespace Spacing {
         if (!first || !last || runs.length < 2) {
             return {
                 board: whole,
-                column: null
+                column: null,
+                headline: headline.size
             };
         }
 
@@ -182,9 +198,11 @@ export namespace Spacing {
                 top: Math.round(first.top - board.top),
                 bottom: Math.round(board.bottom - last.bottom),
                 gaps: runs.slice(1).map((run, index) => Math.round(run.top - (runs[index]?.bottom ?? run.top))),
+                heights: runs.map((run) => Math.round(run.bottom - run.top)),
                 first: label(first.first),
                 last: label(last.last)
-            }
+            },
+            headline: headline.size
         };
     }
 
@@ -219,12 +237,71 @@ export namespace Spacing {
     }
 
     /**
+     * Compares the sizes of one piece (square, feed, story). Each size has its own layout, but the
+     * gap between blocks should stay the same share of the headline size, or the set looks like three
+     * different designs. Off when one size's share is more than 1.6 times another's.
+     *
+     * @param sizes The piece at each size, with its spacing scan
+     * @returns Findings
+     */
+    export function acrossFormats(sizes: FormatRhythm[]): AuditFinding[] {
+        const measured = sizes
+            .filter((size) => (size.spacing.column?.gaps.length ?? 0) >= 2 && size.spacing.headline > 0)
+            .map((size) => {
+                const gaps = [...(size.spacing.column?.gaps ?? [])].sort((a, b) => a - b);
+                const gap = gaps[Math.floor(gaps.length / 2)] ?? 0;
+                return {
+                    ...size,
+                    gap,
+                    share: gap / size.spacing.headline
+                };
+            })
+            .filter((size) => size.gap > 0);
+
+        if (measured.length < 2) {
+            return [];
+        }
+
+        const tight = measured.reduce((a, b) => (b.share < a.share ? b : a));
+        const loose = measured.reduce((a, b) => (b.share > a.share ? b : a));
+
+        if (loose.share < tight.share * 1.6) {
+            return [];
+        }
+
+        const target = measured.map((size) => size.share).sort((a, b) => a - b)[Math.floor(measured.length / 2)] ?? tight.share;
+        const list = measured.map((size) => `${size.id} (${size.width}x${size.height}): typical gap ${size.gap}px under a ${size.spacing.headline}px headline`).join("; ");
+
+        return [{
+            id: "format-rhythm",
+            severity: "warn",
+            message: `The sizes of this piece do not share one spacing rhythm: ${list}. Keep the gap between blocks at about ${Math.round(target * 100)} percent of the headline size in every size, so ${tight.id} breathes like ${loose.id}; give a taller size its extra height through bigger type or a bigger hero, not wider gaps alone.`
+        }];
+    }
+
+    /**
      * @param column Free space along the column, or null
      * @returns Findings
      */
     function columnFindings(column: ColumnSpacing | null): AuditFinding[] {
         if (!column) {
             return [];
+        }
+
+        // Packed in the middle: three or more inner gaps, each far smaller than the free space at both ends.
+        const sorted = [...column.gaps].sort((a, b) => a - b);
+        const typical = sorted[Math.floor(sorted.length / 2)] ?? 0;
+        const edge = Math.min(column.top, column.bottom);
+
+        const found: AuditFinding[] = [];
+
+        if (column.gaps.length >= 3 && edge >= 80 && typical < edge / 3) {
+            const even = Math.round((column.top + column.bottom + column.gaps.reduce((sum, gap) => sum + gap, 0)) / (column.gaps.length + 3));
+            found.push({
+                id: "column-crowded",
+                severity: "warn",
+                message: `The main column is packed in the middle: gaps of ${column.gaps.join(", ")}px between its blocks while ${column.top}px stays free above and ${column.bottom}px below. Spread the blocks over the height, with gaps of about ${even}px and the rest as the edge margins, or grow the type and the hero to fill it.`
+            });
         }
 
         // An end at 4px or less is a block that bleeds off the edge on purpose; it has no margin to compare.
@@ -236,7 +313,7 @@ export namespace Spacing {
         const cramped = ends.length > 0 && tight < 96 && tight < widest * 0.75;
 
         if (!lopsided && !cramped) {
-            return [];
+            return found;
         }
 
         const tightEnd = column.top === tight ? `above ${column.first}` : `below ${column.last}`;
@@ -245,7 +322,7 @@ export namespace Spacing {
             cramped ? `${tight}px ${tightEnd}, less than the ${widest}px gap inside the column` : ""
         ].filter(Boolean);
 
-        return [{
+        return [...found, {
             id: "column-spacing",
             severity: "warn",
             message: `Uneven spacing in the main column: ${reasons.join("; ")} (gaps top to bottom: ${[column.top, ...column.gaps, column.bottom].join(", ")}px). Balance the ends, keep the edge margin at least as large as the biggest gap inside, and move what pushes the column (a badge, a disc) beside it or into the flow.`

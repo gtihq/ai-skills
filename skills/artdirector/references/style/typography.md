@@ -32,6 +32,10 @@ Monospace fonts (IBM Plex Mono, Space Mono, JetBrains Mono, Courier) are for ide
 | Small caps label | 18 to 30 px | 1.4 | 0.05 to 0.2 em |
 | Micro text (texture) | 13 to 16 px | 1.2 | 0, justified |
 
+Letter-spaced codes and headlines (a coupon code, a tracked word) must show the same white space between every pair of letters. Some rounded fonts give I and L almost no side room, so an I next to a V or an A closes up while the rest stay open; check every pair in the render and add room to the tight one (audit `letter-gap`).
+
+A tilted note or sticker line between two elements sits in the middle: the same room above its letters as below them. Its margin and the column gap often differ, so set one to match the other (audit `tilted-gap`).
+
 ## Moves that make type feel designed
 
 - **Weight within a line:** set one or two words bolder or in the accent color ("Semana do **Cliente** Fiel").

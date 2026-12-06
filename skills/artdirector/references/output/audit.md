@@ -16,6 +16,10 @@
 - Two elements glued to each other: an overlap or a gap of under 14 px along an edge or at a corner, such as a logo resting on a card, a star touching a letter, or a small sparkle touching a flag (`near-touch`, warning). Icons set inline in a line of text and two ornaments next to each other are left out
 - Uneven spacing in the main column through the headline: one end with two and a half times the free space of the other, or an edge margin tighter than the biggest gap inside the column (`column-spacing`, warning)
 - The whole composition off center vertically: the free space above everything and below everything differ by 40 px or more and the smaller is under 60 percent of the larger (`vertical-balance`, warning). Images are measured by their painted pixels, so a logo's transparent padding does not count, and a header or footer band that bleeds off the edge becomes that edge
+- A tilted secondary line, such as a handwritten note, with much less room on one side than the other: its letters are measured against the neighbor above and below, and the smaller gap is under 75 percent of the larger with a difference of 10 px or more (`tilted-gap`, warning). A tilted headline and words stacked with other tilted words are left to the column checks
+- One pair of letters in letter-spaced display text much closer than the rest, such as the I and V of a code in a rounded font: the pair's closest approach at the same height is under half the typical one (`letter-gap`, warning)
+- A column packed in the middle: three or more inner gaps, each under a third of the free space above and below it (`column-crowded`, warning)
+- Sizes of one piece that do not share a spacing rhythm: variants named `<id>`, `<id>-feed`, `<id>-story` are compared, and one size's typical gap relative to its headline is more than 1.6 times another's (`format-rhythm`, warning)
 - Image load failures
 - Missing font import
 - Mentions of generative image tools

@@ -302,7 +302,7 @@ export async function runCli(argv: string[]): Promise<CommandResult> {
         }
 
         const variant = ctx.variant(id);
-        const report = await ArtworkAudit.run(Paths.confine(ctx.root, variant.htmlPath), variant, undefined, ctx.root);
+        const report = await ArtworkAudit.runWithSizes(variant, ctx.variants(), (item) => Paths.confine(ctx.root, item.htmlPath), undefined, ctx.root);
         return finish({
             ok: report.passed,
             command: ArtCommand.AUDIT,

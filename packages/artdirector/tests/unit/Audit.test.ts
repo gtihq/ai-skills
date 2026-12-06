@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ArtworkAudit } from "../../src/audit";
+import { Spacing } from "../../src/audit/Spacing";
+import { VariantStatus, VisualDirection } from "../../src/core";
 import { UnifiedRenderer } from "../../src/renderer";
 
 const dir = mkdtempSync(join(tmpdir(), "ad-audit-"));
@@ -202,6 +204,129 @@ describe("audit: overlaps and spacing", () => {
         `, `<div class="stack"><h1>LIVE!</h1><p>Ingressos, hotel e novidades!</p></div><div class="band"></div>`);
 
         expect(findings.some((item) => item.id === "column-spacing")).toBe(false);
+    });
+});
+
+describe("audit: tilted text and letter spacing", () => {
+    const stack = (margin: string, gap: string) => `
+        .stack { position: absolute; left: 0; right: 0; top: 560px; display: flex; flex-direction: column; align-items: center; gap: ${gap}; }
+        .sub { max-width: 900px; text-align: center; font: 700 52px/1.15 Arial; }
+        .note { margin-top: ${margin}; transform: rotate(-3deg); font: 700 42px/1.1 Arial; }
+        .go { width: 440px; height: 96px; border-radius: 48px; background: #3c3; }
+    `;
+    const notes = `<div class="stack"><div class="sub">desconto de Black Friday: ainda tem vaga!<div class="note">válido só até amanhã,<br>06/12, às 23h59</div></div><div class="go"></div></div>`;
+
+    it("warns when a tilted note has much less room above it than below", async () => {
+        const findings = await audit("tilted-uneven", stack("0px", "40px"), notes);
+
+        expect(findings.find((item) => item.id === "tilted-gap")?.message).toMatch(/div\.note:válido.* move it \d+px down/);
+    });
+
+    it("stays quiet when the tilted note has even room above and below", async () => {
+        const findings = await audit("tilted-even", stack("12px", "22px"), notes);
+
+        expect(findings.some((item) => item.id === "tilted-gap")).toBe(false);
+    });
+
+    it("leaves a stacked tilted headline to the column checks", async () => {
+        const findings = await audit("tilted-headline", `
+            .stack { position: absolute; left: 0; right: 0; top: 200px; display: flex; flex-direction: column; align-items: center; }
+            .big { font: 900 150px/1 Arial; transform: rotate(-4deg); }
+            .small { margin-top: 120px; font: 700 48px Arial; }
+        `, `<div class="stack"><div class="big">HOJE</div><div class="big">TEM LIVE!</div><div class="small">às 20h</div></div>`);
+
+        expect(findings.some((item) => item.id === "tilted-gap")).toBe(false);
+    });
+
+    it("warns when one pair of letters in a tracked code sits much closer than the rest", async () => {
+        const findings = await audit("tracking", `
+            .code { position: absolute; left: 80px; top: 400px; font: 700 96px Arial; letter-spacing: .12em; }
+            .tight { letter-spacing: -.1em; }
+        `, `<div class="code">FURZUL<span class="tight">I</span>VE26</div>`);
+
+        expect(findings.find((item) => item.id === "letter-gap")?.message).toMatch(/"IV" are -?\d+px apart/);
+    });
+
+    it("judges letters by the ink at the same height, so diagonal pairs such as AV pass", async () => {
+        const findings = await audit("tracking-even", `
+            .code { position: absolute; left: 80px; top: 300px; font: 700 96px Arial; letter-spacing: .12em; }
+            .word { position: absolute; left: 80px; top: 500px; font: 700 96px Arial; letter-spacing: .12em; }
+        `, `<div class="code">FURZULIVE26</div><div class="word">PLAVATAR</div>`);
+
+        expect(findings.some((item) => item.id === "letter-gap")).toBe(false);
+    });
+});
+
+describe("audit: rhythm across the column and across sizes", () => {
+    const blocks = `<div class="stack"><div class="b"></div><div class="b"></div><div class="b"></div><div class="b"></div><h1>CUPOM</h1></div>`;
+
+    it("warns when the column is packed in the middle with wide free margins", async () => {
+        const findings = await audit("crowded", `
+            .stack { position: absolute; left: 0; right: 0; top: 40px; bottom: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+            .b { width: 600px; height: 100px; background: #3c3; }
+            h1 { margin: 0; font: 900 96px/1 Arial; }
+        `, blocks);
+
+        expect(findings.find((item) => item.id === "column-crowded")?.message).toMatch(/gaps of 22, 22, 22, \d+px between its blocks/);
+    });
+
+    it("accepts the same column spread over the height", async () => {
+        const findings = await audit("spread", `
+            .stack { position: absolute; left: 0; right: 0; top: 90px; bottom: 90px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+            .b { width: 600px; height: 100px; background: #3c3; }
+            h1 { margin: 0; font: 900 96px/1 Arial; }
+        `, blocks);
+
+        expect(findings.some((item) => item.id === "column-crowded")).toBe(false);
+    });
+
+    const variant = (id: string, width: number, height: number) => ({
+        id,
+        title: id,
+        direction: VisualDirection.EDITORIAL_TYPOGRAPHIC,
+        status: VariantStatus.DRAFT,
+        createdAt: "",
+        htmlPath: "",
+        width,
+        height
+    });
+    const scan = (gaps: number[], headline: number) => ({
+        board: null,
+        column: {
+            top: 100,
+            bottom: 100,
+            gaps,
+            heights: [],
+            first: "",
+            last: ""
+        },
+        headline
+    });
+
+    it("finds the other sizes of a piece by their id ending", () => {
+        const all = [variant("cupom", 1080, 1080), variant("cupom-feed", 1080, 1350), variant("cupom-story", 1080, 1920), variant("cupom-ext", 1080, 1080), variant("cupom-ext-feed", 1080, 1350)];
+
+        expect(ArtworkAudit.sizesOf(all[1]!, all).map((item) => item.id)).toEqual(["cupom", "cupom-story"]);
+        expect(ArtworkAudit.sizesOf(all[3]!, all).map((item) => item.id)).toEqual(["cupom-ext-feed"]);
+    });
+
+    it("warns when one size is much tighter than the others for its headline", () => {
+        const findings = Spacing.acrossFormats([
+            { id: "cupom", width: 1080, height: 1080, spacing: scan([22, 22, 22], 96) },
+            { id: "cupom-feed", width: 1080, height: 1350, spacing: scan([44, 44, 44], 118) },
+            { id: "cupom-story", width: 1080, height: 1920, spacing: scan([60, 60, 60], 150) }
+        ]);
+
+        expect(findings[0]?.id).toBe("format-rhythm");
+        expect(findings[0]?.message).toMatch(/cupom \(1080x1080\): typical gap 22px under a 96px headline/);
+    });
+
+    it("accepts sizes whose gaps grow with their headlines", () => {
+        expect(Spacing.acrossFormats([
+            { id: "coupon", width: 1080, height: 1080, spacing: scan([34, 34], 96) },
+            { id: "coupon-feed", width: 1080, height: 1350, spacing: scan([44, 44], 118) },
+            { id: "coupon-story", width: 1080, height: 1920, spacing: scan([60, 60], 122) }
+        ])).toEqual([]);
     });
 });
 

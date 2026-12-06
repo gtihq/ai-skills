@@ -30,6 +30,8 @@ Never:
 - A layout of small facts on a dark field with no picture.
 - Text cut by or spilling out of its shape (audit `shape-clip`, `shape-spill`).
 - A headline wider than its box or than the card it sits on, so it leaks past the card and loses its centering (audit `text-overflow`, `panel-spill`).
+- A tilted note squeezed against the line above it, or a tracked code with one pair of letters stuck together (audit `tilted-gap`, `letter-gap`).
+- A column crammed in the middle, or sizes of one piece with different spacing rhythms (audit `column-crowded`, `format-rhythm`).
 - Decoration floating far from what it is about.
 - A logo or badge glued to a neighbor's edge or corner, a stamp covering a label, or a column pushed down so its last line sits on the bottom edge (audit `near-touch`, `text-covered`, `column-spacing`).
 - Claiming success before HTML is written and rendered.

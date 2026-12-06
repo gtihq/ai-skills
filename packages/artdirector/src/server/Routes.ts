@@ -287,8 +287,7 @@ export class StudioRoutes {
             const body = await Http.jsonBody(req);
             const ctx = this.scope.get(requestOf(body));
             const variant = ctx.variant(String(body.id));
-            const htmlPath = Paths.confine(ctx.root, variant.htmlPath);
-            const report = await ArtworkAudit.run(htmlPath, variant, this.renderer, ctx.root);
+            const report = await ArtworkAudit.runWithSizes(variant, ctx.variants(), (item) => Paths.confine(ctx.root, item.htmlPath), this.renderer, ctx.root);
             ctx.setPhase(SessionPhase.AUDIT);
             Http.json(res, 200, {
                 ok: true,

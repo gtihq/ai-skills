@@ -8,6 +8,9 @@ import { Overlap } from "./Overlap";
 import { Painted } from "./Painted";
 import { ShapeFit } from "./ShapeFit";
 import { Spacing } from "./Spacing";
+import type { SpacingScan } from "./Spacing";
+import { Tilted } from "./Tilted";
+import { Tracking } from "./Tracking";
 
 /**
  * One audit finding.
@@ -29,12 +32,91 @@ export interface AuditReport {
     findings: AuditFinding[];
     passed: boolean;
     note: string;
+    /** Free space around the composition and along its main column, when the page could be inspected. */
+    spacing?: SpacingScan;
 }
 
 /**
  * Deterministic rendering and document checks. Passing this is not a claim of subjective quality.
  */
 export namespace ArtworkAudit {
+    /** Id endings that name a size of the same piece: `cupom`, `cupom-feed`, `cupom-story`. */
+    const SizeSuffixes = ["square", "quadrado", "post", "feed", "portrait", "retrato", "story", "stories", "reel", "reels", "landscape", "wide"];
+
+    /**
+     * Finds the other sizes of a piece: variants whose id differs only by a size ending, at another size.
+     *
+     * @param target Variant being audited
+     * @param variants Every variant in the request
+     * @returns The other sizes of the same piece
+     */
+    export function sizesOf(target: ArtworkVariant, variants: ArtworkVariant[]): ArtworkVariant[] {
+        const base = (id: string) => {
+            const cut = id.lastIndexOf("-");
+            return cut > 0 && SizeSuffixes.includes(id.slice(cut + 1).toLowerCase()) ? id.slice(0, cut) : id;
+        };
+
+        return variants.filter((item) => item.id !== target.id
+            && base(item.id) === base(target.id)
+            && (item.width !== target.width || item.height !== target.height));
+    }
+
+    /**
+     * Audits a variant and compares its spacing rhythm with the other sizes of the same piece.
+     *
+     * @param target Variant to audit
+     * @param variants Every variant in the request
+     * @param resolve Absolute HTML path of a variant
+     * @param renderer Shared renderer
+     * @param root Folder local images must stay inside
+     * @returns The target's report, with a `format-rhythm` finding when the sizes drift apart
+     */
+    export async function runWithSizes(
+        target: ArtworkVariant,
+        variants: ArtworkVariant[],
+        resolve: (variant: ArtworkVariant) => string,
+        renderer?: UnifiedRenderer,
+        root?: string
+    ): Promise<AuditReport> {
+        const owned = renderer ?? new UnifiedRenderer();
+
+        try {
+            const report = await run(resolve(target), target, owned, root);
+            const sizes = sizesOf(target, variants);
+
+            if (sizes.length === 0 || !report.spacing) {
+                return report;
+            }
+
+            const others = [];
+
+            for (const size of sizes) {
+                const other = await run(resolve(size), size, owned, root);
+
+                if (other.spacing) {
+                    others.push({
+                        id: size.id,
+                        width: size.width,
+                        height: size.height,
+                        spacing: other.spacing
+                    });
+                }
+            }
+
+            report.findings.push(...Spacing.acrossFormats([{
+                id: target.id,
+                width: target.width,
+                height: target.height,
+                spacing: report.spacing
+            }, ...others]));
+            return report;
+        } finally {
+            if (!renderer) {
+                await owned.close();
+            }
+        }
+    }
+
     /**
      * Audits an HTML artwork file.
      *
@@ -54,6 +136,7 @@ export namespace ArtworkAudit {
         const dims = HtmlDocument.dimensions(html);
         const findings: AuditFinding[] = [];
         const owned = renderer ?? new UnifiedRenderer();
+        let spacing: SpacingScan | undefined;
 
         if (expected && (dims.width !== expected.width || dims.height !== expected.height)) {
             findings.push({
@@ -200,7 +283,9 @@ export namespace ArtworkAudit {
                     tics: await page.evaluate(HouseStyle.scan),
                     shapes: await page.evaluate(ShapeFit.scan),
                     overlap: await page.evaluate(Overlap.scan, Overlap.TouchBand),
-                    spacing: await page.evaluate(Spacing.scan)
+                    spacing: await page.evaluate(Spacing.scan),
+                    tilted: await page.evaluate(Tilted.scan),
+                    tracking: await page.evaluate(Tracking.scan)
                 };
             }, dirname(htmlPath), root);
 
@@ -255,6 +340,9 @@ export namespace ArtworkAudit {
             findings.push(...ShapeFit.findings(inspection.shapes));
             findings.push(...Overlap.findings(inspection.overlap));
             findings.push(...Spacing.findings(inspection.spacing));
+            spacing = inspection.spacing;
+            findings.push(...Tilted.findings(inspection.tilted));
+            findings.push(...Tracking.findings(inspection.tracking));
             findings.push(...HouseStyle.findings(inspection.tics));
 
             for (const image of inspection.images) {
@@ -286,7 +374,8 @@ export namespace ArtworkAudit {
             height: dims.height,
             findings,
             passed,
-            note: "Automated checks do not prove subjective visual quality."
+            note: "Automated checks do not prove subjective visual quality.",
+            spacing
         };
     }
 }
