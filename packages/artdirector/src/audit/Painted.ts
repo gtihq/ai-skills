@@ -37,6 +37,8 @@ export namespace Painted {
                 let top = canvas.height;
                 let right = -1;
                 let bottom = -1;
+                const rows = new Array<number>(canvas.height).fill(0);
+                const columns = new Array<number>(canvas.width).fill(0);
 
                 for (let y = 0; y < canvas.height; y += 1) {
                     for (let x = 0; x < canvas.width; x += 1) {
@@ -45,6 +47,8 @@ export namespace Painted {
                             top = Math.min(top, y);
                             right = Math.max(right, x);
                             bottom = Math.max(bottom, y);
+                            rows[y] = (rows[y] ?? 0) + 1;
+                            columns[x] = (columns[x] ?? 0) + 1;
                         }
                     }
                 }
@@ -52,6 +56,19 @@ export namespace Painted {
                 if (right < 0) {
                     continue;
                 }
+
+                // The body: the span of rows and columns that hold at least a tenth of the fullest one's ink, so specks
+                // such as sparkles or a thin glow are left out and a margin measured to it matches the edge the eye
+                // sees. Written to data-ad-body as fractions of the image's own box: left,top,right,bottom.
+                const span = (counts: number[]) => {
+                    const floor = Math.max(...counts) * 0.1;
+                    const first = counts.findIndex((count) => count >= floor);
+                    const last = counts.length - 1 - [...counts].reverse().findIndex((count) => count >= floor);
+                    return [first / counts.length, (last + 1) / counts.length];
+                };
+                const [bodyLeft = 0, bodyRight = 1] = span(columns);
+                const [bodyTop = 0, bodyBottom = 1] = span(rows);
+                img.setAttribute("data-ad-body", [bodyLeft, bodyTop, bodyRight, bodyBottom].map((value) => value.toFixed(4)).join(","));
 
                 // Turn the opaque box by the image's transform, around its center.
                 const [a = 1, b = 0, c = 0, d = 1] = (/matrix\(([^)]+)\)/.exec(getComputedStyle(img).transform)?.[1] ?? "1,0,0,1").split(",").map(Number);

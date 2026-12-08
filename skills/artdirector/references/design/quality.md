@@ -32,6 +32,8 @@ Never:
 - A headline wider than its box or than the card it sits on, so it leaks past the card and loses its centering (audit `text-overflow`, `panel-spill`).
 - A tilted note squeezed against the line above it, or a tracked code with one pair of letters stuck together (audit `tilted-gap`, `letter-gap`).
 - A column crammed in the middle, or sizes of one piece with different spacing rhythms (audit `column-crowded`, `format-rhythm`).
+- Content pushed to one side of its frame, a line crammed against the edge of a header band, or a card inside a faint outline that adds a second border (audit `frame-margin`, `frame-in-frame`).
+- Decorative outlines around columns that need no box: an outline must hold something, with its own padding.
 - Decoration floating far from what it is about.
 - A logo or badge glued to a neighbor's edge or corner, a stamp covering a label, or a column pushed down so its last line sits on the bottom edge (audit `near-touch`, `text-covered`, `column-spacing`).
 - Claiming success before HTML is written and rendered.

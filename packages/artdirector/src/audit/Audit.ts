@@ -11,6 +11,7 @@ import { Spacing } from "./Spacing";
 import type { SpacingScan } from "./Spacing";
 import { Tilted } from "./Tilted";
 import { Tracking } from "./Tracking";
+import { Frames } from "./Frames";
 
 /**
  * One audit finding.
@@ -285,7 +286,8 @@ export namespace ArtworkAudit {
                     overlap: await page.evaluate(Overlap.scan, Overlap.TouchBand),
                     spacing: await page.evaluate(Spacing.scan),
                     tilted: await page.evaluate(Tilted.scan),
-                    tracking: await page.evaluate(Tracking.scan)
+                    tracking: await page.evaluate(Tracking.scan),
+                    frames: await page.evaluate(Frames.scan)
                 };
             }, dirname(htmlPath), root);
 
@@ -343,6 +345,7 @@ export namespace ArtworkAudit {
             spacing = inspection.spacing;
             findings.push(...Tilted.findings(inspection.tilted));
             findings.push(...Tracking.findings(inspection.tracking));
+            findings.push(...Frames.findings(inspection.frames));
             findings.push(...HouseStyle.findings(inspection.tics));
 
             for (const image of inspection.images) {

@@ -20,6 +20,8 @@
 - One pair of letters in letter-spaced display text much closer than the rest, such as the I and V of a code in a rounded font: the pair's closest approach at the same height is under half the typical one (`letter-gap`, warning)
 - A column packed in the middle: three or more inner gaps, each under a third of the free space above and below it (`column-crowded`, warning)
 - Sizes of one piece that do not share a spacing rhythm: variants named `<id>`, `<id>-feed`, `<id>-story` are compared, and one size's typical gap relative to its headline is more than 1.6 times another's (`format-rhythm`, warning)
+- Content not centered in the box that frames it: an outlined panel, a filled card, or a zone of a drawn object such as the header band or body of a door hanger drawn in SVG. Content that touches or crosses the frame's inner edge is always reported; a centered stack is reported when the room above and below (or left and right inside an outline or a drawn zone) differs by a clear amount and the smaller side is under 60 percent of the larger; a single card on an outlined box must sit dead center (`frame-margin`, warning). Tilted objects are measured straightened, text by its ink, and a logo by its main body without sparkles. Flush-left columns, title bars, tags placed by hand in a corner, and tape or pins that clearly break the edge are left out
+- A card that fills most of an outlined box with only a thin gap, so the art shows two borders around one object (`frame-in-frame`, warning)
 - Image load failures
 - Missing font import
 - Mentions of generative image tools

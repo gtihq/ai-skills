@@ -57,6 +57,7 @@ Some objects only work when they are exact. Drawn loosely they look broken, and 
 | Starburst, seal, badge with text | Shape first, then text sized to the shape's inner circle: the text block fits inside 70 percent of the shape's width and height; check it in the audit (`shape-clip`, `shape-spill`) | Text the same size as the shape, letters touching or cut by the points |
 | Speech bubble, chat window, app interface | The real proportions of that interface: title bar, buttons, padding, and fonts all on one grid | Approximate chrome, buttons of different sizes |
 | Motion and attention marks | Short strokes attached to the moving or shaking object, three to five, the same length and angle | Loose bars floating near the board's edge, far from anything |
+| Door hanger | A tall card with rounded corners and one round hole near the top, centered across the card, with a slit from the hole to one side edge, straight and of even width. The hole zone is its own band: the first line of copy starts below it with the same room the card keeps at its bottom edge. Each zone (header, body, footer) holds its content centered with even room above and below | A gold knob or ring drawn in the hole, a wedge-shaped slit, copy squeezed between the hole and the band's edge, a faint outline around the card |
 | Stars, sparkles, confetti | One symbol, a few sizes, placed near the hero | Dozens of random shapes everywhere |
 
 When an object cannot be built exactly, leave it out.

@@ -63,7 +63,14 @@ export namespace ShapeFit {
         };
 
         // Panels: filled boxes that sit inside the board with a margin (a ticket, a card, a coupon).
-        // A fill that covers the whole board is the background, not a panel.
+        // A fill that covers the whole board is the background, not a panel, and a round disc (a plate, a
+        // knob) is an ornament and a gradient that fades to clear is a scrim over a photo: text that crosses
+        // either is not leaving a card.
+        const disc = (style: CSSStyleDeclaration, box: DOMRect) => {
+            const radius = style.borderTopLeftRadius.split(" ")[0] ?? "0";
+            const px = radius.endsWith("%") ? parseFloat(radius) / 100 * Math.min(box.width, box.height) : parseFloat(radius) || 0;
+            return px >= Math.min(box.width, box.height) * 0.45;
+        };
         const panels = Array.from(root.querySelectorAll("*"))
             .filter((node) => {
                 if (node instanceof SVGElement) {
@@ -73,7 +80,8 @@ export namespace ShapeFit {
                 const style = getComputedStyle(node);
                 const box = node.getBoundingClientRect();
                 const margin = Math.max(box.left - board.left, box.top - board.top, board.right - box.right, board.bottom - box.bottom);
-                return box.width * box.height > 0 && margin >= 8 && (alpha(style.backgroundColor) >= 0.5 || style.backgroundImage !== "none");
+                const scrim = /gradient/.test(style.backgroundImage) && /transparent|rgba\([^)]*,\s*0\)/.test(style.backgroundImage) && alpha(style.backgroundColor) < 0.5;
+                return box.width * box.height > 0 && margin >= 8 && !disc(style, box) && !scrim && (alpha(style.backgroundColor) >= 0.5 || style.backgroundImage !== "none");
             });
 
         const inside = (shape: Element, x: number, y: number) => {

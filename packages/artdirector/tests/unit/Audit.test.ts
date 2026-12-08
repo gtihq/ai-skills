@@ -352,3 +352,59 @@ describe("audit: vertical balance", () => {
         expect(findings.filter((item) => item.id === "vertical-balance").map((item) => item.message)).toEqual([]);
     });
 });
+
+describe("audit: content inside frames", () => {
+    const ids = (findings: Array<{ id: string }>) => findings.map((item) => item.id).filter((id) => id.startsWith("frame-"));
+
+    it("warns when a column runs into the outline that frames it", async () => {
+        const findings = await audit("frame-flush", `
+            .artboard { background: #3a1d7a; }
+            .panel { position: absolute; box-sizing: border-box; left: 560px; top: 40px; width: 460px; height: 1000px; border: 6px solid rgba(255,255,255,.2); border-radius: 18px; }
+            .col { position: absolute; left: 560px; right: 60px; top: 300px; color: #fff; font-size: 40px; }
+        `, `<i class="panel"></i><div class="col"><p>Todas as vantagens do Patrono em dobro.</p><p>Vagas limitadas.</p></div>`);
+
+        const frame = findings.find((item) => item.id === "frame-margin");
+        expect(frame?.message).toMatch(/crosses the left edge by 6px/);
+    });
+
+    it("warns when a card nearly fills the outlined box around it and sits off center", async () => {
+        const findings = await audit("frame-double", `
+            .artboard { background: #3a1d7a; }
+            .panel { position: absolute; box-sizing: border-box; left: 40px; top: 40px; width: 520px; height: 1000px; border: 6px solid rgba(255,255,255,.1); border-radius: 18px; }
+            .card { position: absolute; box-sizing: border-box; left: 90px; top: 60px; width: 430px; height: 960px; background: #c6ff3d; border-radius: 44px; text-align: center; padding-top: 300px; font-size: 60px; }
+        `, `<i class="panel"></i><div class="card"><p>SEM</p><p>R$ 2.400</p></div>`);
+
+        expect(findings.map((item) => `${item.id}: ${item.message}`).join(" | ")).toContain("frame-in-frame");
+        expect(findings.filter((item) => item.id === "frame-margin").map((item) => item.message).join(" | ")).toMatch(/44px free on the left and 34px on the right/);
+    });
+
+    it("measures the zones of a tilted drawn tag and warns when a line is crammed against its band's edge", async () => {
+        const findings = await audit("frame-tag", `
+            .artboard { background: #3a1d7a; }
+            .tag { position: absolute; left: 260px; top: 30px; width: 560px; height: 1000px; transform: rotate(-3deg); text-align: center; }
+            .tag svg { position: absolute; left: 0; top: 0; }
+            .tag p { position: absolute; left: 30px; right: 30px; margin: 0; font: 700 40px/1 Arial; }
+            .now { top: 200px; color: #fff; }
+            .big { top: 420px; font-size: 120px !important; color: #1e1a5e; }
+            .low { top: 640px; color: #1e1a5e; }
+        `, `<div class="tag"><svg width="560" height="1000" viewBox="0 0 560 1000">
+            <rect width="560" height="1000" rx="30" fill="#fff8ec"/><rect width="560" height="250" fill="#ff3d8b"/><rect y="880" width="560" height="120" fill="#1e1a5e"/>
+            </svg><p class="now">AGORA DISPONÍVEL</p><p class="big">SEM</p><p class="low">dorme onde quiser</p></div>`);
+
+        const messages = findings.filter((item) => item.id === "frame-margin").map((item) => item.message);
+        expect(messages.some((message) => /rgb\(255, 61, 139\) rect zone/.test(message) && /pushed against the bottom edge/.test(message))).toBe(true);
+    });
+
+    it("stays quiet when a centered stack has even room in its frame and a disc sits behind a line", async () => {
+        const findings = await audit("frame-even", `
+            .artboard { background: #3a1d7a; }
+            .panel { position: absolute; box-sizing: border-box; left: 140px; top: 140px; width: 800px; height: 800px; border: 6px solid rgba(255,255,255,.3); border-radius: 18px; }
+            .plate { position: absolute; left: 470px; top: 470px; width: 140px; height: 140px; border-radius: 50%; background: #e2b23a; }
+            .stack { position: absolute; left: 146px; right: 146px; top: 146px; height: 788px; display: flex; flex-direction: column; justify-content: center; gap: 40px; text-align: center; color: #fff; font: 700 60px/1 Arial; }
+            .stack p { margin: 0; }
+        `, `<i class="panel"></i><i class="plate"></i><div class="stack"><p>AGORA</p><p>DISPONÍVEL</p><p>furzue.com</p></div>`);
+
+        expect(findings.filter((item) => item.id.startsWith("frame-")).map((item) => item.message)).toEqual([]);
+        expect(findings.some((item) => item.id === "panel-spill")).toBe(false);
+    });
+});
