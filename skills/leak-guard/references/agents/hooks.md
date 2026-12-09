@@ -18,6 +18,7 @@ Leakguard writes a command hook for six agents and an in-process plugin shim for
 Notes:
 
 - Install paths are verified against `src/install.mjs` in the Leakguard package. Hook contracts and event names come from each agent's official documentation where available.
+- Every installed hook command and plugin shim resolves the package at runtime: `LEAKGUARD_HOME`, then `<GTI_HOME or ~/.gti>/leak-guard/tools`, then an installed skill pointer. The files contain no absolute user path, so one git-tracked config works on every machine. `install` refreshes the shared copy.
 - Codex and Kilo plugin or hook surfaces run outside the normal tool sandbox. Trust is part of the design.
 - Copilot also reads `.claude/settings.json`; the installer uses a dedicated hook file so it does not overwrite another agent's config.
 - Cursor, OpenCode, and Copilot also read `.claude/skills` and `.agents/skills`, so one skill install can be found by more than one agent.

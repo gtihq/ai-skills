@@ -2,7 +2,13 @@
 
 ## Locate the package
 
-The `install` command writes the absolute path of the installed package into `scripts/leakguard.root` inside this skill folder. Read that file first. It is a plain path with no surrounding quotes.
+The runtime resolves the package in this order: `LEAKGUARD_HOME` when it holds the package, the shared install at `<GTI_HOME or ~/.gti>/leak-guard/tools`, then an installed `leak-guard` skill through its `scripts/leakguard.root` pointer. Ask the package itself, from any copy of it:
+
+```bash
+node "<pkg>/bin/leakguard.mjs" root
+```
+
+When no copy is known yet, the `install` command writes the absolute path of the installed package into `scripts/leakguard.root` inside the skill folder. Read that file. It is a plain path with no surrounding quotes.
 
 ```powershell
 Get-Content -LiteralPath "<skill-dir>\scripts\leakguard.root"
@@ -13,6 +19,8 @@ cat "<skill-dir>/scripts/leakguard.root"
 ```
 
 Let `<pkg>` be that path. Verify that it contains `bin/leakguard.mjs` before using it. If the pointer is missing because the skill was copied by hand, find `packages/leakguard` in the gti-skills repository and use that folder. Do not search npm or the network for a leakguard binary; this package is local and has no published binary.
+
+An `install` also refreshes the shared copy at `<GTI_HOME or ~/.gti>/leak-guard/tools`, which is what a hook installed in a git-tracked project file uses at runtime. Run `install` again after updating the package so that copy is current.
 
 Confirm the CLI works and note the Node version:
 

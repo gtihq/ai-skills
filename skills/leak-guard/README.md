@@ -213,9 +213,12 @@ node packages\leakguard\bin\leakguard.mjs status --agent all --dest <dir>
 
 | Command | Purpose | Key flags |
 |---------|---------|-----------|
-| `install` | Merge the hook or plugin entry into each agent config, with a timestamped backup | `--agent <ids\|all>`, `--scope project\|user`, `--dest <dir>`, `--dry-run` |
-| `uninstall` | Remove only Leakguard entries, writing a backup first | `--agent <ids\|all>`, `--scope project\|user`, `--dest <dir>`, `--dry-run` |
-| `status` | Show installed state for both scopes; read only | `--agent <ids\|all>`, `--dest <dir>` |
+| `install` | Refresh the shared copy, then merge the portable hook or plugin entry into each agent config, with a timestamped backup | `--agent <ids\|all>`, `--scope project\|user`, `--dest <dir>`, `--dry-run` |
+| `uninstall` | Remove only Leakguard entries, writing a backup first; the shared copy stays | `--agent <ids\|all>`, `--scope project\|user`, `--dest <dir>`, `--dry-run` |
+| `status` | Show installed state for both scopes and the shared copy; read only | `--agent <ids\|all>`, `--dest <dir>` |
+| `root` | Print the package path the runtime resolver picks, or exit 1 | none |
+
+The installed hook command and plugin shim contain no absolute path. They resolve the package at runtime in this order: `LEAKGUARD_HOME`, the shared install at `<GTI_HOME or ~/.gti>/leak-guard/tools`, then an installed `leak-guard` skill through `scripts/leakguard.root`. Every install refreshes the shared copy, so a project file committed to git works unchanged on another machine or inside a container.
 
 ### test and scan
 
