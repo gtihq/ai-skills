@@ -1,6 +1,6 @@
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 /**
  * Builds the environment context used by config, logging and the installer. `LEAKGUARD_HOME_OVERRIDE`
@@ -33,6 +33,57 @@ export function eventsPath(ctx) {
     return join(ctx.stateDir, "events.jsonl");
 }
 
+/** True when a directory is the root of a git working tree (a `.git` directory or file). */
+function isGitRoot(dir) {
+    return existsSync(join(dir, ".git"));
+}
+
+/**
+ * Finds the nearest `.leakguard.json` at or above `cwd`.
+ *
+ * The walk goes up the tree and stops at the outermost git working tree that contains `cwd`, or at
+ * the filesystem root when there is no git repository. Choosing the outermost root rather than the
+ * nearest one keeps a workspace level config in effect for the separate clones made inside it,
+ * which each carry their own `.git`. When no file exists, the path next to `cwd` is returned so
+ * callers and logs keep a stable location.
+ *
+ * @param {string} cwd Starting directory
+ * @returns {string} Absolute path of the selected config file
+ */
+export function projectConfigPath(cwd) {
+    const start = resolve(cwd);
+    const chain = [];
+
+    for (let dir = start; ;) {
+        chain.push(dir);
+        const parent = dirname(dir);
+        if (parent === dir) {
+            break;
+        }
+        dir = parent;
+    }
+
+    let boundary = chain[chain.length - 1];
+    for (let index = chain.length - 1; index >= 0; index -= 1) {
+        if (isGitRoot(chain[index])) {
+            boundary = chain[index];
+            break;
+        }
+    }
+
+    for (const dir of chain) {
+        const candidate = join(dir, ".leakguard.json");
+        if (existsSync(candidate)) {
+            return candidate;
+        }
+        if (dir === boundary) {
+            break;
+        }
+    }
+
+    return join(start, ".leakguard.json");
+}
+
 /**
  * Paths of the two optional config files. Project config overrides user config.
  *
@@ -42,7 +93,7 @@ export function eventsPath(ctx) {
 export function configPaths(ctx) {
     return {
         user: join(ctx.stateDir, "config.json"),
-        project: join(resolve(ctx.cwd), ".leakguard.json")
+        project: projectConfigPath(ctx.cwd)
     };
 }
 

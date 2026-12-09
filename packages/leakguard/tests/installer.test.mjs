@@ -62,7 +62,7 @@ test("install is idempotent and does not add a second entry or backup", () => {
         assert.deepEqual(readdirSync(join(project, ".cursor")), before);
 
         const config = JSON.parse(readFileSync(join(project, ".cursor", "hooks.json"), "utf8"));
-        assert.equal(config.preToolUse.length, 1);
+        assert.equal(config.hooks.preToolUse.length, 1);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
@@ -207,6 +207,120 @@ test("plugin shim install backs up an existing file and uninstall removes only m
 
         const after = uninstall("opencode", options);
         assert.equal(after.actions[0].action, "skip");
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("cursor writes the hook under hooks.preToolUse with version 1", () => {
+    const { root, project, options } = fixture();
+    try {
+        const { actions } = install("cursor", options);
+        assert.equal(actions.find((action) => action.agent === "cursor").action, "install");
+
+        const path = join(project, ".cursor", "hooks.json");
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        assert.equal(config.version, 1);
+        assert.equal(config.preToolUse, undefined, "no legacy flat entry");
+        assert.equal(config.hooks.preToolUse.length, 1);
+        assert.ok(config.hooks.preToolUse[0].command.includes(MARKER));
+
+        assert.equal(status("cursor", options).find((row) => row.scope === "project").installed, true);
+
+        const second = install("cursor", options);
+        assert.equal(second.actions[0].action, "skip");
+        assert.equal(JSON.parse(readFileSync(path, "utf8")).hooks.preToolUse.length, 1);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("cursor migrates a legacy flat preToolUse entry into hooks.preToolUse", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, JSON.stringify({
+            version: 1,
+            otherKey: 5,
+            preToolUse: [
+                { command: "node /other/tool.mjs" },
+                { type: "command", command: `node "/opt/leakguard/bin/${MARKER}" --agent cursor` }
+            ]
+        }));
+
+        const { actions } = install("cursor", options);
+        const action = actions.find((entry) => entry.agent === "cursor");
+        assert.equal(action.action, "install");
+        assert.ok(existsSync(action.backup));
+
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        assert.equal(config.otherKey, 5);
+        assert.equal(config.preToolUse.length, 1, "keeps unrelated flat entries");
+        assert.equal(config.preToolUse[0].command, "node /other/tool.mjs");
+        assert.equal(config.hooks.preToolUse.length, 1);
+        assert.ok(config.hooks.preToolUse[0].command.includes(MARKER));
+
+        const second = install("cursor", options);
+        assert.equal(second.actions[0].action, "skip");
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("cursor drops the legacy flat array when only the leakguard entry is there", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, JSON.stringify({
+            preToolUse: [{ command: `node "/opt/leakguard/bin/${MARKER}" --agent cursor` }]
+        }));
+
+        install("cursor", options);
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        assert.equal(config.preToolUse, undefined);
+        assert.equal(config.version, 1);
+        assert.equal(config.hooks.preToolUse.length, 1);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("cursor status is not installed when the entry only sits in the legacy flat place", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, JSON.stringify({
+            preToolUse: [{ command: `node "/opt/leakguard/bin/${MARKER}" --agent cursor` }]
+        }));
+
+        assert.equal(status("cursor", options).find((row) => row.scope === "project").installed, false);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("cursor uninstall removes the nested entry and leaves the other events", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, JSON.stringify({
+            version: 1,
+            hooks: { preToolUse: [{ command: "node /other/tool.mjs" }], stop: [{ command: "node /other/stop.mjs" }] }
+        }));
+
+        install("cursor", options);
+        assert.equal(JSON.parse(readFileSync(path, "utf8")).hooks.preToolUse.length, 2);
+
+        uninstall("cursor", options);
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        assert.equal(config.hooks.preToolUse.length, 1);
+        assert.equal(config.hooks.preToolUse[0].command, "node /other/tool.mjs");
+        assert.equal(config.hooks.stop.length, 1);
+        assert.equal(status("cursor", options).find((row) => row.scope === "project").installed, false);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }

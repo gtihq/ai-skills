@@ -35,5 +35,5 @@ Ask the agent which skills it has loaded and check that `leak-guard` is listed.
 
 - Cursor CLI reads the same folders. Cursor also loads .agents/skills, .claude/skills, and .codex/skills.
 - This skill drives packages/leakguard. Read scripts/leakguard.root for the absolute package path; if you copied the skill folder by hand without the install command, locate packages/leakguard in the gti-skills repository and use its bin/leakguard.mjs and bin/leakguard-hook.mjs paths.
-- The guard installs as a command hook (preToolUse) in .cursor/hooks.json or ~/.cursor/hooks.json.
+- The guard installs as a command hook under hooks.preToolUse in .cursor/hooks.json or ~/.cursor/hooks.json, the Cursor 2.x shape; install migrates an old flat preToolUse entry.
 - Documentation: [Cursor / Cursor CLI](https://cursor.com/docs/skills) (path source: official).

@@ -6,7 +6,7 @@ A local dependency-free pre-tool guard that blocks secret exfiltration across co
 
 Leakguard reads a pending tool call from a coding agent, classifies it by tool kind, and returns `allow`, `ask` or `deny` in that agent's hook format. Command detectors run on shell tool calls only. Write calls are checked for a real credential in the file content or a secret store in the target path, fetch calls are checked for a credential in the URL or headers, and read calls are checked for a secret store path. It combines eight command detectors, a write content check and optional JSON rules, writes redacted decisions to a local log, and exposes the rule engine for retrospective scanning through `scanText`. It is used by the [Leak Guard skill](../../skills/leak-guard/README.md).
 
-This package owns the rule engine, the per-agent command hook adapters, the OpenCode and Cline plugins, and the installer CLI. The installer writes command hooks for six agents and plugin shims for OpenCode and Kilo. Both the `.mjs` path and a `.js` companion are written because OpenCode 2.x discovers `.js` and `.ts` plugin files but not `.mjs`. Cline and Muse remain printed instructions because they have no file based hook. The hook strips a leading byte order mark and surrounding whitespace from stdin before parsing, so a BOM prefixed payload is still evaluated. Credentials sent only to their own issuer host, such as a GitHub token to `api.github.com`, are allowed. It does not sandbox tools, patch the model, or replace the agent's own permission system. It has no runtime dependencies and requires Node.js 18 or newer.
+This package owns the rule engine, the per-agent command hook adapters, the OpenCode and Cline plugins, and the installer CLI. The installer writes command hooks for six agents and plugin shims for OpenCode and Kilo. Cursor uses the Cursor 2.x `hooks.preToolUse` shape in `.cursor/hooks.json`, and an install migrates a marked flat `preToolUse` entry left by Cursor 1.x. Both the `.mjs` path and a `.js` companion are written because OpenCode 2.x discovers `.js` and `.ts` plugin files but not `.mjs`. Cline and Muse remain printed instructions because they have no file based hook. The hook strips a leading byte order mark and surrounding whitespace from stdin before parsing, so a BOM prefixed payload is still evaluated. Credentials sent only to their own issuer host, such as a GitHub token to `api.github.com`, are allowed. It does not sandbox tools, patch the model, or replace the agent's own permission system. It has no runtime dependencies and requires Node.js 18 or newer.
 
 ## Run
 
@@ -39,7 +39,7 @@ From this folder, replace `node packages/leakguard/bin/leakguard.mjs` with `node
 | `src/history/sqlite.mjs` | Read only SQLite access through a temp copy, with row streaming and cell caps |
 | `src/history/agents/` | Per-agent extractors that map SQLite and flat file stores to normalized events |
 | `src/config.mjs` | Config file loading, validation and merge |
-| `src/log.mjs` | Runtime paths and the newline delimited JSON decision log |
+| `src/log.mjs` | Runtime paths, project config discovery and the newline delimited JSON decision log |
 | `src/util.mjs` | Text extraction, secret redaction and severity ranking |
 | `src/adapters/` | One adapter per command hook agent plus a registry |
 | `src/install.mjs` | Hook config merge, backups, idempotency, removal and status |
@@ -66,7 +66,7 @@ From this folder, replace `node packages/leakguard/bin/leakguard.mjs` with `node
 | `GTI_LEAKGUARD_LOG` | Unset | Set to `all` to log allowed decisions too |
 | `LEAKGUARD_HOME_OVERRIDE` | User home | Replaces the home directory used to resolve user scope agent configs; for tests |
 
-Config files are optional. `<GTI_HOME>/leak-guard/config.json` sets user policy and `<cwd>/.leakguard.json` overrides it. Keys are `mode` (`enforce` or `log-only`), `severity`, `allowHosts`, `disable` and `rules`. Invalid config falls back to defaults and logs a warning.
+Config files are optional. `<GTI_HOME>/leak-guard/config.json` sets user policy and the nearest `.leakguard.json` at or above the working directory overrides it key by key: scalars and arrays replace and `severity` keys merge. The search walks up to the outermost git working tree that contains the directory, or to the filesystem root when there is no git repository, and uses the nearest file. Taking the outermost git root keeps a workspace level `.leakguard.json` in effect inside the separate clones under that workspace, which each carry their own `.git`. Keys are `mode` (`enforce` or `log-only`), `severity`, `allowHosts`, `disable` and `rules`. Invalid config falls back to defaults and logs a warning.
 
 `history` reads transcripts, shell history, committed git content, the guard event log and injected instructions. It uses no network and writes only to `--out` (default `<GTI_HOME>/leak-guard/<project>/`). JSONL transcripts are streamed line by line with no whole-file size cap; a per-line cap still applies. Other files above 32 MB are skipped with a recorded reason. `--sources` accepts a comma separated subset of `transcripts,shell,git,guard,injection`.
 
@@ -82,7 +82,7 @@ Findings are triaged by risk: executed exfiltration to a remote host first, then
 cd packages/leakguard && npm test
 ```
 
-The suites cover every detector's positive and negative cases, severity policy, config merge and invalid config, all six command hook adapters, the hook entry point, installer idempotency and backups, redaction, and the history scanner on fixture files in a temporary home with a fixture git repository. The history agent suite builds fixture SQLite stores for OpenCode, Kilo, Cursor, Cline and Antigravity plus a Kiro JSONL store, and checks secret detection, executed shell exfiltration, write tool calls that do not exfiltrate, WAL only rows read through the copy, and a recorded skip when `node:sqlite` is unavailable. Tests write only to temporary directories and never read the real user home.
+The suites cover every detector's positive and negative cases, severity policy, config merge, invalid config and the upward config search across subdirectories and nested git clones, all six command hook adapters, the hook entry point, installer idempotency and backups (including the Cursor 2.x shape and flat-entry migration), redaction, and the history scanner on fixture files in a temporary home with a fixture git repository. The history agent suite builds fixture SQLite stores for OpenCode, Kilo, Cursor, Cline and Antigravity plus a Kiro JSONL store, and checks secret detection, executed shell exfiltration, write tool calls that do not exfiltrate, WAL only rows read through the copy, and a recorded skip when `node:sqlite` is unavailable. Tests write only to temporary directories and never read the real user home.
 
 ## Limitations
 

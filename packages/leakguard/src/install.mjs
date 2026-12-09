@@ -31,7 +31,7 @@ export const COMMAND_AGENTS = [
     },
     {
         id: "cursor",
-        shape: "flat",
+        shape: "cursor",
         event: "preToolUse",
         project: (root) => join(root, ".cursor", "hooks.json"),
         user: (home) => join(home, ".cursor", "hooks.json")
@@ -156,7 +156,7 @@ function commandEntries(config, shape, event) {
     if (shape === "nested") {
         return config.hooks?.[event]?.flatMap((group) => group.hooks ?? []) ?? [];
     }
-    if (shape === "copilot") {
+    if (shape === "copilot" || shape === "cursor") {
         return config.hooks?.[event] ?? [];
     }
     if (shape === "flat") {
@@ -211,6 +211,39 @@ export function insertEntry(config, agent, command) {
         };
     }
 
+    if (agent.shape === "cursor") {
+        // Cursor 2.x (Agents Window) reads `<root>.hooks.<event>` inside `.cursor/hooks.json`.
+        // The old flat `<root>.<event>` shape is not read, so a marked entry left there is migrated.
+        const hooks = value.hooks ?? {};
+        const entries = Array.isArray(hooks[agent.event]) ? hooks[agent.event] : [];
+        const flat = Array.isArray(value[agent.event]) ? value[agent.event] : [];
+        const flatMarked = flat.some((entry) => isMarked(entry?.command));
+        let next = value;
+        let changed = false;
+
+        if (flatMarked) {
+            const remaining = flat.filter((entry) => !isMarked(entry?.command));
+            next = { ...next };
+            if (remaining.length > 0) {
+                next[agent.event] = remaining;
+            } else {
+                delete next[agent.event];
+            }
+            changed = true;
+        }
+
+        if (!entries.some((entry) => isMarked(entry?.command))) {
+            next = {
+                ...next,
+                version: next.version ?? 1,
+                hooks: { ...hooks, [agent.event]: [...entries, { command }] }
+            };
+            changed = true;
+        }
+
+        return { value: next, changed };
+    }
+
     if (agent.shape === "copilot") {
         const hooks = value.hooks ?? {};
         const entries = Array.isArray(hooks[agent.event]) ? hooks[agent.event] : [];
@@ -256,6 +289,35 @@ export function removeEntry(config, agent) {
             changed: then.length !== (value.then ?? []).length,
             empty: then.length === 0
         };
+    }
+
+    if (agent.shape === "cursor") {
+        const hooks = value.hooks ?? {};
+        const updated = { ...hooks };
+        const entries = Array.isArray(updated[agent.event]) ? updated[agent.event] : [];
+        const next = withoutMarked(entries);
+        let changed = next.length !== entries.length;
+        let result = value;
+
+        if (changed) {
+            updated[agent.event] = next;
+            result = { ...result, hooks: updated };
+        }
+
+        const flat = Array.isArray(value[agent.event]) ? value[agent.event] : [];
+        const flatNext = withoutMarked(flat);
+        if (flatNext.length !== flat.length) {
+            changed = true;
+            result = { ...result };
+            if (flatNext.length > 0) {
+                result[agent.event] = flatNext;
+            } else {
+                delete result[agent.event];
+            }
+        }
+
+        const empty = Object.values(updated).every((event) => Array.isArray(event) && event.length === 0);
+        return { value: result, changed, empty };
     }
 
     if (agent.shape === "nested" || agent.shape === "copilot") {
