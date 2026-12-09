@@ -427,3 +427,21 @@ test("install fills the shared tools folder and a second run leaves it untouched
         rmSync(root, { recursive: true, force: true });
     }
 });
+
+test("install keeps the indentation already used by a config file", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, `${JSON.stringify({ version: 1, hooks: { preToolUse: [] } }, null, 4)}\n`);
+
+        install("cursor", options);
+
+        const raw = readFileSync(path, "utf8");
+        const indented = raw.split("\n").filter((line) => line.startsWith("    ") && !line.startsWith("     "));
+        assert.ok(indented.length > 0, raw);
+        assert.equal(raw.includes("\n  \"version\""), false);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});

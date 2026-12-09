@@ -488,9 +488,22 @@ function backupName(path) {
     return `${path}.leakguard-backup-${stamp}`;
 }
 
+/** Indentation already used by a config file, so a merge does not reformat every line. */
+function indentation(path) {
+    try {
+        const match = readFileSync(path, "utf8").match(/\n([ \t]+)\S/);
+        if (!match) {
+            return 2;
+        }
+        return match[1].includes("\t") ? "\t" : match[1].length;
+    } catch {
+        return 2;
+    }
+}
+
 function writeConfig(path, value) {
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+    writeFileSync(path, `${JSON.stringify(value, null, indentation(path))}\n`, "utf8");
 }
 
 function baseFor(scope, ctx, dest) {
