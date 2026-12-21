@@ -5,7 +5,7 @@ A level includes every level below it. Levels choose what `--categories` and aut
 | Category | safe (seguro) | aggressive (agressivo) | yolo (não ligo) |
 |----------|---------------|------------------------|-----------------|
 | Temp | Temp folders, entries untouched for 2 days | | |
-| Caches | Browser, Electron app, thumbnail, GPU shader, pip, uv, Poetry, npm, Yarn, Bun, Go, Homebrew caches | pnpm store, JetBrains, Bazel, Cargo, Gradle, service worker caches, Steam shader cache, NuGet, Conda, new Teams | Maven repository, Hugging Face, PyTorch, Whisper models, every app cache in `~/Library/Caches` (macOS) |
+| Caches | Browser, Electron app, thumbnail, GPU shader, pip, uv, Poetry, npm, Yarn, Bun, Go, Homebrew caches, Hugging Face transfer cache and unfinished downloads | pnpm store, JetBrains, Bazel, Cargo, Gradle, service worker caches, Steam shader cache, NuGet, Conda, new Teams, old Hugging Face revisions (never automatic) | Maven repository, each Hugging Face model and dataset, PyTorch, Whisper models, every app cache in `~/Library/Caches` (macOS) |
 | Logs | Crash reports, core dumps, rotated system logs, WER archives, minidumps | journald above 200 MB | |
 | Trash | | Trash and Recycle Bin of the chosen drives | |
 | Duplicates | | Copies outside backup folders, the original kept | Copies when one copy is in a backup folder (never automatic) |
@@ -15,6 +15,7 @@ A level includes every level below it. Levels choose what `--categories` and aut
 | System | APT, DNF, Zypper, Pacman (last 2 versions) caches, unused Flatpak runtimes, snapd cache, Delivery Optimization cache, component store cleanup, Nix garbage | Old kernels and unused packages, disabled snap revisions, Windows Update downloads, upgrade leftovers, Time Machine local snapshots, Windows.old (manual) | Whole Pacman cache, old Nix generations, component store reset, Windows Installer patch cache, phone backups (never automatic) |
 | Config | journald with no limit, Docker logs with no limit, core dumps over 1 GB, Storage Sense off, Homebrew never cleaning | Reduced hibernation file, restore points over 10%, search index over 2 GB, WSL and Docker disks that never shrink, snap keeping over 2 revisions, runaway logs, Baloo or Tracker over 1 GB, Docker Desktop disk image | Hibernation off, page file larger than needed, swap file larger than needed, CompactOS and reserved storage (only under 15% free), hibernation image on a desktop Mac |
 | Programs | | Not used for 180 days, by a real last-use date | |
+| Archive | Report only, at every level: folders to compress or move, with the command | | |
 | Large | Report only, at every level | | |
 
 ## What "auto" means

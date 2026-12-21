@@ -6,7 +6,7 @@ These hold at every level, in every mode. The cleaner enforces them again right 
 
 - **Google Drive, on any letter or mount point,** and every other cloud-synced folder: OneDrive, Dropbox, iCloud Drive, Box, `~/Library/CloudStorage`, rclone mounts, the Google Drive for desktop cache (`DriveFS`). Deleting there deletes in the cloud, and the local cache can hold files not uploaded yet.
 - **Network shares** and other people's drives.
-- **Keys, credentials, and wallets:** `.ssh`, `.gnupg`, `.aws`, `.kube`, `.azure`, gcloud config, keyrings, Keychains, Windows Credentials and Protect folders, password stores, Bitcoin and Ethereum folders.
+- **Keys, credentials, and wallets:** `.ssh`, `.gnupg`, `.aws`, `.kube`, `.azure`, gcloud config, keyrings, Keychains, Windows Credentials and Protect folders, password stores, Bitcoin and Ethereum folders, and the Hugging Face login (`token`, `stored_tokens`), which sits inside its model cache: no folder that holds it is ever emptied.
 - **Protected folders as a whole:** drive roots, the home folder, Desktop, Documents, Downloads, Pictures, Music, Videos, system folders (`C:\Windows`, Program Files, `/usr`, `/etc`, `/System`, `/Applications`), and the cache and config parents (`~/.cache`, `~/Library/Caches`, `AppData`). Their contents may be cleaned by a specific finding; the folder itself never.
 - **User content,** except duplicate copies whose original is kept and verified. Large files are reported, never deleted by the skill.
 - **The only copy of anything.** A duplicate set always keeps one file, and the kept copy is hashed again before its twin goes.
@@ -18,6 +18,9 @@ These hold at every level, in every mode. The cleaner enforces them again right 
 
 ## Never done
 
+- Never delete an original after compressing or copying it without a passed test and the user's separate yes. See [archive.md](archive.md).
+- Never delete `docker_data.vhdx` or the `.vhdx` of a registered WSL distribution.
+- Never delete a Hugging Face model folder by hand when it links to shared files: `hf cache rm` does it. See [huggingface.md](huggingface.md).
 - Never ask for, see, or type a password, never approve a permission dialog for the user, and never accept an EULA or license for them. Administrator items run only through the operating system's own dialog (`--elevate`: polkit, the macOS administrator prompt, or UAC), after the user agreed in chat, never in autonomous mode; otherwise they are pending commands.
 - Never run a setting change or an uninstall in automatic mode, and never without the user's yes for that item.
 - Never prune Docker volumes, delete phone backups, or delete a duplicate whose twin is in a backup folder without the user naming it.

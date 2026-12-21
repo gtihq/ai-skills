@@ -11,6 +11,7 @@ TITLES = {
     "duplicates": "Duplicate files", "downloads": "Old downloads", "dev": "Build output and developer tools",
     "packages": "Packages installed many times (browsers, Node versions, copies)",
     "system": "System leftovers", "config": "Settings that waste space", "programs": "Programs not used",
+    "archive": "Backup and compression opportunities",
     "large": "Largest files (only you can judge)",
 }
 
@@ -38,6 +39,23 @@ def cell(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
+def archive_section(items, tools):
+    names = ", ".join(f"{t['name']} (`{cell(t['exe'])}`)" for t in tools) or "none"
+    lines = [f"Compression tools on this machine: {names}. The first one is used in the commands.", "",
+             "Nothing here is done by `clean`. Each command makes a copy and tests it; the space comes back only after the "
+             "original is deleted, which is the user's decision. These sizes are not in the totals above.", "",
+             "| Id | Frees | Size now | After | Item | Why |", "|----|-------|----------|-------|------|-----|"]
+    for f in items:
+        lines.append(f"| `{f.id}` | {size_text(f)} | {human(f.details['original_size'])} | "
+                     f"{'~' if f.estimate else ''}{human(f.details['packed_size'])} | {cell(f.title)} (`{cell(f.paths[0])}`) | "
+                     f"{cell(f.reason)} |")
+    commands = [f"# {f.id} {f.title}\n{f.command}" for f in items if f.command]
+    if commands:
+        shell = "powershell" if any("\\" in f.paths[0] for f in items) else "bash"
+        lines += ["", f"```{shell}", "\n\n".join(commands), "```"]
+    return lines + [""]
+
+
 def scan_markdown(scan, findings):
     lines = [f"# Disk scan: {scan['machine']}", ""]
     lines += [f"- **When:** {scan['created']}", f"- **System:** {scan['system']}",
@@ -58,7 +76,7 @@ def scan_markdown(scan, findings):
         by_cat[f.category].append(f)
     for category in CATEGORIES:
         items = by_cat.get(category, [])
-        if not items or category == "large":
+        if not items or category in ("archive", "large"):
             continue
         lines.append(f"| {TITLES[category]} | " + " | ".join(human(reclaimable(items, lv)) for lv in LEVELS) + " |")
     lines.append("| **Total** | " + " | ".join(f"**{human(reclaimable(findings, lv))}**" for lv in LEVELS) + " |")
@@ -74,6 +92,9 @@ def scan_markdown(scan, findings):
             for f in items:
                 lines.append(f"| {human(f.size)} | `{cell(f.paths[0])}` | {cell(f.reason)} |")
             lines.append("")
+            continue
+        if category == "archive":
+            lines += archive_section(items, scan.get("archivers") or [])
             continue
         shown = items[:40]
         lines += ["| Id | Level | Size | Item | Action | Auto | Why | Risk |",

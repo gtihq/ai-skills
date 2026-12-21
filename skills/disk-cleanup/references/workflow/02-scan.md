@@ -16,7 +16,7 @@ python3 <skill-dir>/scripts/disk_cleanup.py scan --drives D: --categories duplic
 | `--drives` | system drive | Drive ids, roots, or labels from `drives` |
 | `--auto` | off | Automatic mode: the system drive only, whatever `--drives` says |
 | `--level` | saved, else `safe` | Recorded in the scan; the report shows every level anyway |
-| `--categories` | all | Any of `temp caches logs trash duplicates downloads dev packages system config programs large` |
+| `--categories` | all | Any of `temp caches logs trash duplicates downloads dev packages system config programs archive large` |
 | `--jobs` | 2 per CPU, at most 16 | Parallel workers |
 | `--out` | `~/.gti/disk-cleanup/<machine>/scans/<stamp>/` | Folder for `scan.json` and `report.md` |
 
@@ -28,6 +28,7 @@ The scan finds everything at every level; the level only matters for cleaning. T
 scan
  ├── targets     known temp, cache, log, and trash folders, sized in a thread pool (native du when present)
  ├── commands    cleanups the owning tool does (apt-get clean, docker prune, Dism), each probed for size
+ ├── huggingface cached models one by one, unfinished downloads, old revisions
  ├── system      leftovers that need a probe (Windows.old)
  ├── config      settings that waste space (journald, hibernation, restore points, WSL disks)
  ├── programs    installed programs and when each was last used
@@ -37,6 +38,7 @@ scan
        ├── packages     browser builds per version, Node versions, packages copied into many projects
        ├── worktrees    linked git worktrees (a .git file), checked with git status before any removal
        ├── downloads    old installers, disk images, extracted archives
+       ├── archive      cold folders to compress or move, with the archiver on the machine
        └── large        the 25 largest files and the space per folder
 ```
 

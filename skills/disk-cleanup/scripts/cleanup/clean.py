@@ -119,6 +119,13 @@ def execute(chosen, guard, manifest_path, jobs=4, exclude_paths=()):
             handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
             handle.flush()
 
+    def keep(entry):
+        """Why an entry inside a folder being emptied stays: it is, or holds, something excluded or never touched."""
+        for root in (*exclude_paths, *guard.exclude, *guard.denied):
+            if fsutil.is_under(entry, root) or fsutil.is_under(root, entry):
+                return f"kept: {root} is excluded or never touched"
+        return None
+
     def clean_files(f):
         freed, done, problems = 0, 0, []
         for path in f.paths:
@@ -133,7 +140,7 @@ def execute(chosen, guard, manifest_path, jobs=4, exclude_paths=()):
                 log({"finding": f.id, "path": path, "action": "skipped", "reason": reason})
                 continue
             if f.action == DELETE_CONTENTS:
-                size, removed, errors = fsutil.empty_folder(path, f.older_than_days)
+                size, removed, errors = fsutil.empty_folder(path, f.older_than_days, refuse=keep)
                 done += removed
             else:
                 size, error = fsutil.remove(path)
@@ -162,7 +169,7 @@ def run_command(f, guard, log):
     """Commands run one at a time; freed space is the change in free space on their drive."""
     target = f.drive + os.sep if f.drive and f.drive.endswith(":") else (f.drive or os.path.abspath(os.sep))
     if f.paths and os.path.exists(f.paths[0]):
-        target = f.paths[0]
+        target = os.path.dirname(f.paths[0])  # the command may remove the path itself; its parent stays
     before = fsutil.disk_usage(target)["free"]
     started = time.time()
     try:

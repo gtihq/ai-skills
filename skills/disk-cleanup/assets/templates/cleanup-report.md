@@ -31,6 +31,12 @@
 |----|------|------|-----|---------|
 | <c58c079f77> | <journald has no size limit> | <stops regrowth> | <needs root> | `<command>` |
 
+## Backup and compression opportunities
+
+| Folder | Size now | After | Frees | Tool |
+|--------|----------|-------|-------|------|
+| <D:\Old projects> | <12.0 GB> | <~4.1 GB> | <~7.9 GB> | <7-Zip> |
+
 ## Next level
 
 <What aggressive or yolo would free, from the scan, and what the user gives up.>

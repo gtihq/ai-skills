@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from cleanup import fsutil
+from cleanup import fsutil, huggingface
 from cleanup.model import DEFAULT_PREFERENCES, UNINSTALL, Finding
 
 
@@ -60,6 +60,8 @@ class Context:
     home: Path = field(default_factory=Path.home)
     unknown_programs: list = field(default_factory=list)  # (name, size) with no reliable last-use date
     all_programs: bool = False   # list every installed program (for an uninstall the user asked for by name)
+    categories: object = None    # the categories asked for; None means all
+    archivers: list = field(default_factory=list)  # compression tools found on the machine
 
     def pref(self, key):
         return self.prefs.get(key, DEFAULT_PREFERENCES.get(key))
@@ -129,7 +131,7 @@ class Platform:
         h = self.home
         user = [h, h / "Desktop", h / "Documents", h / "Downloads", h / "Pictures", h / "Music", h / "Videos",
                 h / "Movies", h / "Public", h / "Templates"]
-        return [str(p) for p in user]
+        return [str(p) for p in user] + huggingface.secret_paths(h)  # so no folder that holds a token is emptied
 
     def denied_paths(self):
         """Subtrees where nothing is ever deleted: keys, credentials, wallets, password stores."""
@@ -137,7 +139,7 @@ class Platform:
         names = [".ssh", ".gnupg", ".password-store", ".aws", ".azure", ".kube", ".docker/config.json",
                  ".config/gcloud", ".bitcoin", ".ethereum", ".electrum", ".local/share/keyrings", ".pki",
                  ".mozilla/firefox/profiles.ini"]
-        return [str(h / n) for n in names] + self.cloud_paths()
+        return [str(h / n) for n in names] + huggingface.secret_paths(h) + self.cloud_paths()
 
     # Findings ------------------------------------------------------------------------------------
     def targets(self, ctx):

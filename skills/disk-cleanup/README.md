@@ -53,8 +53,10 @@ Disk Cleanup gives the agent one script that lists the drives, excludes Google D
      ├── temp, caches, logs, trash      known folders, sized with du or a thread pool
      ├── cleanup commands               apt, dnf, pacman, snap, flatpak, docker, Dism, tmutil
      ├── settings                       journald, hibernation, restore points, WSL disks, indexes
+     ├── Hugging Face                   each model, unfinished downloads, old revisions
      ├── programs                       installed apps and their last use
-     └── data walk (one process/CPU)    duplicates, build output, Downloads, large files
+     └── data walk (one process/CPU)    duplicates, build output, Downloads, large files,
+     │                                   folders to compress or move
      │
      v
   report.md + scan.json (ids, levels, sizes, risks)
@@ -74,15 +76,19 @@ Disk Cleanup gives the agent one script that lists the drives, excludes Google D
 | Run the owning tool's cleanup (apt-get clean, docker prune, Dism, tmutil) | Delete inside WinSxS, Docker, snap, or snapshot folders by hand |
 | Find settings that waste space and give the command and the undo | Change a setting or uninstall a program without the user's yes for that item |
 | Run administrator items through the system's own password dialog when the user agrees | Ask for, see, or type a password, or accept an EULA |
+| List old folders worth compressing or moving, with the command for the archiver installed | Create the archive or delete the original by itself, or schedule backups |
 
 ## Features
 
 - **Three levels:** safe (regenerates on its own), aggressive (trash, duplicates, stale build output, rollback points), and yolo (active build output, every unused Docker image, model caches), each including the one below.
 - **Google Drive on any letter:** excluded by volume label, by its folder layout (My Drive, Meu Drive, Shared drives), by the Google Drive for desktop registry, or by rclone, ocamlfuse, and gvfs mount types.
-- **Parallel scan:** six scanners at once, a thread pool for folder sizes, and the data walk split breadth first across one process per CPU; about 35 seconds for 4.7 million files on a laptop.
+- **Hugging Face, model by model:** each cached model and dataset with what it really frees (files shared by two models are not counted twice), unfinished downloads, and old revisions, removed with `hf cache rm` and `hf cache prune`; the login token in the same folder is never touched.
+- **Docker and WSL disks on Windows:** finds `docker_data.vhdx` and every `ext4.vhdx`, also after they were moved, measures how much of each is empty, and gives the steps to compact it, because `docker prune` alone gives nothing back to the drive.
+- **Backup and compression opportunities:** folders and files nobody changed in 180 days, with the saving estimated from samples of the real content and a ready command that creates and tests the archive with the tool already installed (7-Zip, WinRAR, or `tar`), on another local drive when there is one.
+- **Parallel scan:** seven scanners at once, a thread pool for folder sizes, and the data walk split breadth first across one process per CPU; about 35 seconds for 4.7 million files on a laptop.
 - **Native du:** `du -skx` on Linux and macOS, and Sysinternals `du64` on Windows when it is installed and its EULA was already accepted.
 - **Safe duplicates:** size, then the first and last 64 KiB, then the whole file with BLAKE2b; only user content, never inside repositories, program folders, or SDKs; the original kept by location and name; copies in backup folders kept unless the level is yolo.
-- **Honest sizes:** allocated bytes, hardlinks counted once, build folders sized from single-link files so pnpm and Bun stores are not overcounted, estimates marked as estimates.
+- **Honest sizes:** allocated bytes, hardlinks counted once, uv, pnpm, and Bun caches sized without the files environments and projects still use, build folders sized without the files a shared store also holds, temp folders sized by the rule the cleaner applies, estimates marked as estimates.
 - **Settings that waste space:** journald and Docker logs with no limit, core dumps, hibernation and page files, restore points, search indexes, WSL and Docker disks that never shrink, snap retention, Storage Sense.
 - **Stale git worktrees:** worktrees left by coding agents and people (opencode, Claude Code, Cursor, Maestro) with no change for 30 days are removed with `git worktree remove`, never `--force`, only when git says nothing is uncommitted and the commit is on a branch, which stays; worktrees with uncommitted work, detached commits, a lock, or a missing repository are only reported.
 - **Packages installed many times:** Playwright browser revisions no install uses (the rule Playwright applies itself), old Puppeteer and Cypress builds, global npm packages repeated in every Node version, old Node versions (kept: current, default, newest, and versions pinned in `.nvmrc`), and heavy packages such as electron, esbuild, or torch copied into many projects, with how to keep one copy.
@@ -100,6 +106,8 @@ Disk Cleanup gives the agent one script that lists the drives, excludes Google D
 | Python | 3.8+ | Runs `disk_cleanup.py` (standard library only) | No |
 | `du` | Any | Faster folder sizes on Linux and macOS (optional) | No |
 | Sysinternals Du | Any | Faster folder sizes on Windows (optional; EULA accepted by the user) | No |
+| 7-Zip, WinRAR, or `tar` | Any | Commands for the backup and compression opportunities (optional; `tar` comes with every system) | No |
+| `hf` (huggingface_hub) | 1.0+ | Removes cached models that share files (optional) | No |
 | Docker, snap, flatpak, apt, dnf, pacman, brew, tmutil | Any | Their cleanups are offered only when they are installed | No |
 
 | Platform | Python command | Notes |
@@ -162,7 +170,7 @@ The agent lists the drives (Google Drive marked excluded), asks which ones to cl
 |-------|----------|---------|-------------|
 | Drives | No | System drive | Asked unless named; automatic mode uses only the system drive |
 | Level | No | Saved level, else `safe` | `safe`, `aggressive`, or `yolo` (seguro, agressivo, nao ligo) |
-| Categories | No | All | `temp caches logs trash duplicates downloads dev packages system config programs large` |
+| Categories | No | All | `temp caches logs trash duplicates downloads dev packages system config programs archive large` |
 | Automatic mode | No | Off | Deletes everything marked auto at the level without asking |
 
 ### Examples
@@ -189,6 +197,14 @@ Why does my disk keep filling up? Check the system settings.
 
 ```text
 Find packages I have installed many times, like Playwright and Puppeteer browsers.
+```
+
+```text
+Which Hugging Face models take the most space, and how much can docker_data.vhdx give back?
+```
+
+```text
+What can I compress with 7-Zip or WinRAR to free space?
 ```
 
 ```text
@@ -300,6 +316,8 @@ python3 scripts/disk_cleanup.py prefs reset
 | `stale_worktree_days` | `30` | Git worktrees with no change this long are removal candidates |
 | `unused_program_days` | `180` | Programs unused this long are listed |
 | `min_duplicate_mb` | `1` | Smallest file checked for duplicates |
+| `archive_age_days` | `180` | Folders and files with no change this long are backup and compression candidates |
+| `min_archive_mb` | `200` | Smallest saving, in MB, that makes compressing worth listing |
 | `large_file_mb` | `500` | Smallest file in the largest files list |
 | `min_finding_mb` | `1` | Smallest target reported |
 
@@ -324,6 +342,7 @@ python3 scripts/disk_cleanup.py prefs reset
 | Drives | Every drive with type, file system, free and total space, whether it was scanned, and why it was excluded |
 | Reclaimable space by level | Category by level totals |
 | One section per category | Id, level, size, item, action, auto, why, and risk |
+| Backup and compression opportunities | Tools found, size now and after, what each folder frees, and the commands |
 | Where the space is | Files walked and the 30 biggest first-level folders |
 | Not verified | Missing tools, unreadable folders, elevation notes |
 | Cleanup report | Free space before and after per drive, what each item freed, skipped paths, and pending items with commands |
@@ -340,17 +359,21 @@ python3 scripts/disk_cleanup.py prefs reset
 | `scripts/cleanup/scanners.py` | Parallel scanners, the multi-process data walk, duplicates, build output, Downloads |
 | `scripts/cleanup/worktrees.py` | Stale git worktrees: activity from git's index and reflog, and the checks before `git worktree remove` |
 | `scripts/cleanup/packages.py` | Browser builds per version (Playwright, Puppeteer, Cypress), Node versions, packages copied into many projects |
+| `scripts/cleanup/huggingface.py` | Hugging Face cache: size per model, shared files, unfinished downloads, the protected token |
+| `scripts/cleanup/archive.py` | Cold folders and files, the compression estimate, and where the archive can go |
+| `scripts/cleanup/archivers.py` | Finds 7-Zip, WinRAR, and `tar`, and writes the create and test commands |
 | `scripts/cleanup/elevate.py` | Runs the script again with administrator rights through pkexec, osascript, or UAC |
 | `scripts/cleanup/clean.py` | Choosing findings, the guard, deletion, commands, manifest |
 | `scripts/cleanup/fsutil.py` | Link-safe walking, native du, hashing, deletion helpers |
 | `scripts/cleanup/report.py` | Scan and cleanup reports |
 | `scripts/platforms/` | `windows.py`, `linux.py`, `macos.py`: drives, cloud folders, targets, commands, settings, programs |
+| `scripts/platforms/windows_disks.py` | Docker and WSL virtual disks: where they are and how much is empty |
 
 ## Security
 
 - **Network:** none. The script reads the local file system and runs local tools; it sends nothing anywhere.
 - **Privileges:** the script never runs `sudo` and never handles a password. With `--elevate`, administrator items run in one elevated copy of the script through the operating system's own dialog (polkit `pkexec` on Linux, the administrator prompt on macOS, UAC on Windows); the user types the password there. Without it, admin items are listed with their commands.
-- **File access:** links and junctions are never followed or deleted; keys, credentials, wallets, and cloud-synced folders are never touched; every deletion is logged.
+- **File access:** links and junctions are never followed or deleted; keys, credentials (the Hugging Face token included), wallets, and cloud-synced folders are never touched; every deletion is logged.
 - **Third-party terms:** the Sysinternals EULA is never accepted on the user's behalf.
 
 ## Development
@@ -389,6 +412,13 @@ Files in use are freed only when the program closes them, hardlinked files stay 
 </details>
 
 <details>
+<summary><strong>Docker was pruned but the Windows drive did not gain space</strong></summary>
+
+`docker_data.vhdx` never shrinks on its own. The scan lists it under "Settings that waste space" with the empty space inside and the steps to compact it with `diskpart`; see [references/platforms/windows.md](references/platforms/windows.md#docker-and-wsl-disks).
+
+</details>
+
+<details>
 <summary><strong>"The scan is N hours old"</strong></summary>
 
 Files change, so the cleaner refuses scans older than 24 hours. Scan again, or pass `--allow-old-scan` if nothing changed.
@@ -415,8 +445,11 @@ The terminal app lacks Full Disk Access. Grant it in System Settings > Privacy &
 - Last-use dates are approximate on Linux (access time, wrong on `noatime` mounts) and unknown on Windows without elevation.
 - APFS clones and btrfs reflinks share blocks; deleting one copy can free less than its size.
 - Sizes of Docker images include layers shared between images; Flatpak and Nix report what they free only after running.
-- Windows.old, WSL disk compaction, and the page file are manual steps through Windows Settings.
-- Hardlinks across separate walk processes may be counted twice in the folder totals (never in build folder sizes).
+- Windows.old, WSL and Docker disk compaction, and the page file are manual steps.
+- Compression savings are estimates from samples; the real size is known only after the archive is made.
+- "Not changed" is not "not used": files that are only read, such as sample libraries, can be listed as compression or move candidates.
+- The empty space of a Docker or WSL disk is measured only while Docker or the distribution is running.
+- Hardlinks across separate walk processes may be counted twice in the folder totals (never in build folder sizes). On Windows, build folders check only files of 64 KB or more for hardlinks.
 
 ## License
 

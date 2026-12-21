@@ -11,8 +11,8 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from cleanup import fsutil, packages, worktrees
-from cleanup.model import COMMAND, DELETE, REPORT, Finding
+from cleanup import archive, fsutil, packages, worktrees
+from cleanup.model import COMMAND, DELETE, REPORT, Finding, human
 
 MB = 1024 * 1024
 
@@ -67,6 +67,9 @@ BUNDLE_SUFFIXES = (".app", ".photoslibrary", ".musiclibrary", ".tvlibrary", ".fc
                    ".utm", ".sparsebundle", ".backupdb", ".photolibrary")
 
 
+LINK_CHECK_MIN = 64 * 1024  # smaller files are not worth one more call each when sizing build folders on Windows
+
+
 def run_parallel(tasks, jobs, ctx):
     """Runs named callables at once. A failing task becomes a note, never a failed scan."""
     results, timings = {}, {}
@@ -113,15 +116,15 @@ def scan_targets(platform, ctx):
         if age == "temp":
             age = ctx.pref("temp_age_days")
         if target.admin and not ctx.elevated and os.path.isdir(path) and not os.access(path, os.R_OK | os.X_OK):
-            return target, path, None, age  # only root can read it: report it with an unknown size
+            return target, path, None, 0, age  # only root can read it: report it with an unknown size
         if target.action == "delete_contents" and age:
-            size = fsutil.tree(path, older_than=age).size
+            size, linked = fsutil.disposable_size(path, age), 0
         else:
-            size = fsutil.fast_size(path)
-        return target, path, size, age
+            size, linked = fsutil.cache_size(path)
+        return target, path, size, linked, age
 
     with ThreadPoolExecutor(max_workers=ctx.jobs) as pool:
-        for target, path, size, age in pool.map(measure, jobs):
+        for target, path, size, linked, age in pool.map(measure, jobs):
             unknown = size is None
             if not unknown and size < min_size:
                 continue
@@ -130,7 +133,7 @@ def scan_targets(platform, ctx):
                 size=0 if unknown else size, estimate=unknown, paths=[path], admin=target.admin, auto=target.auto,
                 reason=target.reason + (" Only root can read it, so its size is known only after cleaning." if unknown else ""),
                 risk=target.risk, restore=target.restore, older_than_days=age,
-                drive=getattr(ctx.drive_of(path), "id", None),
+                drive=getattr(ctx.drive_of(path), "id", None), details={"linked": linked} if linked else {},
             ))
     return merge_same_title(findings)
 
@@ -143,9 +146,14 @@ def merge_same_title(findings):
         if key in merged:
             merged[key].paths.extend(f.paths)
             merged[key].size += f.size
+            if f.details.get("linked"):
+                merged[key].details["linked"] = merged[key].details.get("linked", 0) + f.details["linked"]
         else:
             merged[key] = f
     for f in merged.values():
+        if f.details.get("linked"):
+            f.reason = (f"{f.reason} Another {human(f.details['linked'])} in this cache does not come back: environments and "
+                        "projects (uv, pnpm, Bun) use the same files.").strip()
         f.id = ""
         f.__post_init__()
     return list(merged.values())
@@ -204,6 +212,7 @@ class WalkResult:
         self.artifact_size = defaultdict(int)
         self.worktrees = []                 # folders with a .git file: linked worktrees or submodules
         self.folders = defaultdict(int)     # first-level folder -> bytes
+        self.dirs = {}                      # the user's own folders -> [bytes of direct files, newest change]
         self.files = 0
         self.bytes = 0
         self.errors = 0
@@ -226,6 +235,7 @@ class WalkResult:
             self.artifact_size[key] += value
         for key, value in other.folders.items():
             self.folders[key] += value
+        self.dirs.update(other.dirs)
         self.files += other.files
         self.bytes += other.bytes
         self.errors += other.errors
@@ -328,6 +338,8 @@ class Walker:
             return None
         if entry.name == ".git":
             part.worktrees.append(folder)
+        if art and fsutil.IS_WINDOWS and st.st_size >= LINK_CHECK_MIN:
+            st = fsutil.lstat(entry.path) or st  # listing a folder on Windows never tells how many links a file has
         if st.st_nlink > 1 and st.st_ino:
             inode = (st.st_dev, st.st_ino)
             if inode in self.seen_inodes:
@@ -337,6 +349,10 @@ class Walker:
         part.files += 1
         part.bytes += size
         part.folders[key] += size
+        if user and art is None:
+            row = part.dirs.setdefault(folder, [0, 0.0])
+            row[0] += size
+            row[1] = max(row[1], fsutil.arrived(st))
         if art and st.st_nlink <= 1:
             part.artifact_size[art] += size  # hardlinked files (pnpm, bun) stay on disk after the folder is deleted
         if dup_ok and st.st_size >= self.min_dup and is_user_content(entry.name):
@@ -630,11 +646,13 @@ def scan_data(platform, ctx):
         "packages": lambda: packages.package_findings(platform, ctx, walk),
         "worktrees": lambda: worktrees.worktree_findings(walk, ctx, set(ARTIFACTS)),
     }
+    if ctx.categories is None or "archive" in ctx.categories:
+        tasks["archive"] = lambda: archive.archive_findings(walk, platform, ctx, roots)
     results, timings = run_parallel(tasks, len(tasks), ctx)
     removed = [f.paths[0] for f in results["worktrees"] if f.action == COMMAND]
     dev = [f for f in results["dev"] if not worktrees.inside(f.paths[0], removed)]  # goes with its worktree
     findings = results["duplicates"] + dev + results["worktrees"] + results["downloads"] + results["packages"] \
-        + large_findings(walk, ctx)
+        + results.get("archive", []) + large_findings(walk, ctx)
     summary = {
         "roots": roots, "files": walk.files, "bytes": walk.bytes, "unreadable": walk.errors,
         "seconds": walk.seconds, "folders": folder_usage(walk), "timings": timings,

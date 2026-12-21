@@ -2,15 +2,15 @@
 name: disk-cleanup
 description: >-
   Frees disk space on Windows, Linux, and macOS. Scans the chosen drives in parallel for temporary files, caches,
-  old logs and crash dumps, the trash, duplicate files, old installers in Downloads, build output in stale
-  projects, stale git worktrees, packages installed many times (old Playwright, Puppeteer, and Cypress browsers, Node versions),
-  Docker and package manager leftovers, system leftovers (Windows.old, old kernels, snap revisions,
-  Time Machine snapshots), settings that waste space (unlimited journald, hibernation, restore points, WSL disks
-  that never shrink), and programs not used in months. Three levels: safe, aggressive, and yolo ("nao ligo").
-  Asks which drives to clean, never touches Google Drive or other cloud mounts, and deletes nothing until the user
-  chooses, unless automatic mode is on (off by default; system drive only). Use when the disk is full, or the user asks
-  to free space, clean the PC, find duplicates, or what uses the disk. Do not use for backups,
-  file recovery, or disk partitioning.
+  old logs, the trash, duplicate files, old downloads, build output, stale git worktrees, packages installed many
+  times (Playwright, Puppeteer, Node versions), Hugging Face models, Docker leftovers, system leftovers
+  (Windows.old, old kernels), settings that waste space (journald, hibernation, Docker and WSL disks such as
+  docker_data.vhdx that never shrink), unused programs, and old folders worth compressing or moving with the tools
+  installed (7-Zip, WinRAR, tar). Three levels: safe, aggressive, and yolo ("nao ligo"). Asks which drives to clean,
+  never touches Google Drive or other cloud mounts, and deletes nothing until the user chooses, unless automatic
+  mode is on (off by default; system drive only). Use when the disk is full, or the user asks to free space, clean
+  the PC, find duplicates, find what to compress, or what uses the disk. Do not use to run backups, recover
+  files, or partition disks.
 metadata:
   display-name: Disk Cleanup
 ---
@@ -38,6 +38,7 @@ In this skill:
 - **With automatic mode on:** run `clean --auto --run-commands --apply` at the chosen level. It deletes only findings marked `auto` within that level, on the system drive.
 - **Programs the user named in the request:** uninstall them with `uninstall "<name>" --apply`; a name that matches no program or several is reported, not guessed.
 - **Settings, uninstalls the user did not name, Docker volumes, phone backups, and duplicates in backup folders (step 5):** never in this mode. List them as pending with their commands.
+- **Folders to compress or move:** never create the archive or delete the original in this mode. List them with their commands.
 - **Items that need administrator or root rights:** never pass `--elevate` in this mode (it opens a password dialog that waits for the user). List them as pending with the command, or with the `--elevate` command to run later.
 - **Reports:** write them; do not open them.
 
@@ -68,17 +69,18 @@ Everything this skill generates (scans, reports, cleanup manifests, and preferen
 - The disk is full or almost full, or the user asks to free space or clean the computer.
 - The user asks what is using the disk, where the space went, or for the largest files and folders.
 - The user wants duplicate files, old downloads, unused programs, or old build folders found or removed.
+- The user asks what they could compress or archive with the tools they have (7-Zip, WinRAR, tar), or which downloaded AI models take space.
 - A system setting is suspected of eating space: a journal or log that never stops growing, hibernation, restore points, Docker or WSL disks.
 
-Do not use this skill for backups, recovering deleted files, resizing or partitioning disks, or cleaning cloud storage.
+It lists what could be backed up or compressed and gives the command. Do not use this skill to run or schedule backups, for recovering deleted files, resizing or partitioning disks, or cleaning cloud storage.
 
 ## Levels
 
 | Level | Also called | Deletes |
 |-------|-------------|---------|
 | `safe` | seguro | Things that regenerate on their own: temp files older than 2 days, browser and app caches, package manager download caches, thumbnails, crash dumps, rotated logs, dangling Docker images, APT, DNF, Pacman, and Delivery Optimization caches, Playwright browser revisions no install uses |
-| `aggressive` | agressivo | Safe, plus: the trash, duplicates, old installers and extracted archives in Downloads, build output in projects untouched for 90 days, git worktrees untouched for 30 days with nothing uncommitted (the branch stays), old Puppeteer and Cypress browser builds, developer tool caches, Docker build cache, journald above 200 MB, old kernels, disabled snap revisions, Windows Update downloads and upgrade leftovers, Time Machine local snapshots |
-| `yolo` | não ligo | Aggressive, plus: build output in active projects, old Node.js versions (never automatic), every unused Docker image and stopped container, every app cache in `~/Library/Caches` on macOS, Maven and model caches, installers older than 7 days and archives older than 30, Xcode archives, the Windows Installer patch cache |
+| `aggressive` | agressivo | Safe, plus: the trash, duplicates, old installers and extracted archives in Downloads, build output in projects untouched for 90 days, git worktrees untouched for 30 days with nothing uncommitted (the branch stays), old Puppeteer and Cypress browser builds, developer tool caches, old Hugging Face revisions, Docker build cache, journald above 200 MB, old kernels, disabled snap revisions, Windows Update downloads and upgrade leftovers, Time Machine local snapshots |
+| `yolo` | não ligo | Aggressive, plus: build output in active projects, old Node.js versions (never automatic), every unused Docker image and stopped container, every app cache in `~/Library/Caches` on macOS, Maven cache, downloaded models (Hugging Face model by model, PyTorch), installers older than 7 days and archives older than 30, Xcode archives, the Windows Installer patch cache |
 
 A level includes everything below it. Levels choose what the skill offers in bulk; they never block what the user names. An item the user picks by id, or a program the user names, is done whatever its level. Full matrix, with the settings and programs each level lists: [references/rules/levels.md](references/rules/levels.md).
 
@@ -119,9 +121,9 @@ Run the script with `python3` on macOS and Linux and `python` or `py -3` on Wind
    python3 <skill-dir>/scripts/disk_cleanup.py scan --auto
    ```
 
-   Read [references/workflow/02-scan.md](references/workflow/02-scan.md). For the `packages` category (duplicate browser builds, global packages per Node version, heavy packages copied into every project), read [references/rules/packages.md](references/rules/packages.md).
+   Read [references/workflow/02-scan.md](references/workflow/02-scan.md). For the `packages` category (duplicate browser builds, global packages per Node version, heavy packages copied into every project), read [references/rules/packages.md](references/rules/packages.md). For Hugging Face models, read [references/rules/huggingface.md](references/rules/huggingface.md); for folders to compress or move (`archive`), read [references/rules/archive.md](references/rules/archive.md).
 
-5. **Review and choose.** Read `report.md`. Show the user the reclaimable space per level and per category, then ask what to delete: by category, by id, or everything marked auto at the level. Ask separately, item by item, for settings, uninstalls, Docker volumes, phone backups, and duplicates in backup folders. Read [references/workflow/03-review.md](references/workflow/03-review.md).
+5. **Review and choose.** Read `report.md`. Show the user the reclaimable space per level and per category, then ask what to delete: by category, by id, or everything marked auto at the level. Ask separately, item by item, for settings, uninstalls, Docker volumes, phone backups, duplicates in backup folders, Hugging Face models, and folders to compress or move. Read [references/workflow/03-review.md](references/workflow/03-review.md).
 
 6. **Clean.** Dry run first, then the same command with `--apply`:
 
@@ -189,6 +191,8 @@ hashing both copies again.
 | `references/rules/levels.md` | What each level includes, category by category |
 | `references/rules/guardrails.md` | What is never deleted, and every check before a deletion |
 | `references/rules/packages.md` | Packages installed many times: what is found, what stays, and how to keep one copy |
+| `references/rules/huggingface.md` | Hugging Face models: sizes, the login token, and why `hf cache rm` is needed |
+| `references/rules/archive.md` | Folders to compress or move, the archivers looked for, and the steps before an original goes |
 | `references/platforms/` | Windows, Linux, and macOS: what is checked, admin commands, and manual steps |
 | `references/quality/checklist.md` | Checks before the report |
 | `assets/templates/cleanup-report.md` | The final report structure |

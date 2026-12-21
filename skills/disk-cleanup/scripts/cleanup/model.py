@@ -28,7 +28,7 @@ SYSTEM_ACTIONS = (SETTING, UNINSTALL)
 
 CATEGORIES = (
     "temp", "caches", "logs", "trash", "duplicates", "downloads", "dev", "packages", "system",
-    "config", "programs", "large",
+    "config", "programs", "archive", "large",
 )
 
 DEFAULT_PREFERENCES = {
@@ -42,6 +42,8 @@ DEFAULT_PREFERENCES = {
     "unused_program_days": 180,
     "min_duplicate_mb": 1,
     "large_file_mb": 500,
+    "archive_age_days": 180,
+    "min_archive_mb": 200,
     "min_finding_mb": 1,
 }
 

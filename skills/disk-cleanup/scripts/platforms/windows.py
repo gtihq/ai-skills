@@ -16,6 +16,7 @@ from pathlib import Path
 from cleanup import fsutil
 from cleanup.drives import Drive, classify, root_names
 from cleanup.model import SETTING, Finding, parse_human
+from platforms import windows_disks
 from platforms.base import Command, Platform, Target, unused_program
 from platforms.linux import DockerProbe
 
@@ -29,6 +30,7 @@ SYSTEM_ROOT_DIRS = {"windows", "program files", "program files (x86)", "programd
                     "system volume information", "recovery", "$winreagent", "$windows.~bt", "$windows.~ws",
                     "windows.old", "perflogs", "config.msi", "msocache", "$getcurrent", "$sysreset", "boot",
                     "documents and settings", "onedrivetemp", "intel", "amd", "nvidia"}
+DOCKER_DISK_NOTE = "Frees space inside docker_data.vhdx; the Windows drive gets it back after that disk is compacted."
 UNINSTALL_KEYS = (
     ("HKLM", r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
     ("HKLM", r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
@@ -80,6 +82,14 @@ def reg_subkeys(hive, path):
             return names
     except OSError:
         return []
+
+
+def wsl_distros():
+    """Registered WSL distributions as [(name, base path, disk file name)]."""
+    base = r"Software\Microsoft\Windows\CurrentVersion\Lxss"
+    rows = [reg_values("HKCU", f"{base}\\{key}") for key in reg_subkeys("HKCU", base)]
+    return [(str(r["DistributionName"]), str(r["BasePath"]), str(r.get("VhdFileName") or "ext4.vhdx"))
+            for r in rows if r.get("DistributionName") and r.get("BasePath")]
 
 
 def google_drive_registry_mounts():
@@ -251,8 +261,8 @@ class Windows(Platform):
                    (f"{L}\\pnpm\\store", f"{H}\\.gradle\\caches", f"{H}\\.cargo\\registry\\cache",
                     f"{H}\\.cargo\\registry\\src", f"{L}\\JetBrains\\*\\caches"),
                    level="aggressive", restore="Each tool downloads or rebuilds it on next use."),
-            Target("caches", "Maven repository and machine learning model caches",
-                   (f"{H}\\.m2\\repository", f"{H}\\.cache\\huggingface", f"{H}\\.cache\\torch"), level="yolo",
+            Target("caches", "Maven repository and PyTorch model cache",
+                   (f"{H}\\.m2\\repository", f"{H}\\.cache\\torch"), level="yolo",
                    risk="Several GB are downloaded again; Maven artifacts installed only locally are lost."),
             Target("caches", "Steam shader cache", ("%ProgramFiles(x86)%\\Steam\\steamapps\\shadercache",),
                    level="aggressive", restore="Games rebuild shaders on next start."),
@@ -302,14 +312,15 @@ class Windows(Platform):
                                               "%LOCALAPPDATA%\\NuGet\\plugins-cache"),
                     restore="dotnet restore downloads the packages again."),
             Command("dev", "Dangling Docker images", ["docker", "image", "prune", "-f"], binary="docker",
-                    probe=docker.reclaim("Images", dangling=True)),
+                    probe=docker.reclaim("Images", dangling=True), reason=DOCKER_DISK_NOTE),
             Command("dev", "Docker build cache", ["docker", "builder", "prune", "-f"], level="aggressive", binary="docker",
-                    probe=docker.reclaim("Build Cache")),
+                    probe=docker.reclaim("Build Cache"), reason=DOCKER_DISK_NOTE),
             Command("dev", "Every unused Docker image, stopped container, and network", ["docker", "system", "prune", "-a", "-f"],
                     level="yolo", binary="docker", probe=docker.reclaim("Images", "Containers"),
+                    reason=DOCKER_DISK_NOTE,
                     risk="Stopped containers and their writable layers are deleted; images are pulled again."),
             Command("dev", "Unused Docker volumes", ["docker", "volume", "prune", "-a", "-f"], level="yolo", binary="docker",
-                    auto=False, probe=docker.reclaim("Local Volumes"),
+                    auto=False, probe=docker.reclaim("Local Volumes"), reason=DOCKER_DISK_NOTE,
                     risk="Volumes hold databases and uploads. Never run without the user's explicit yes."),
             Command("caches", "Conda package cache", ["conda", "clean", "--all", "-y"], level="aggressive", binary="conda",
                     measure=("%USERPROFILE%\\miniconda3\\pkgs", "%USERPROFILE%\\anaconda3\\pkgs", "%USERPROFILE%\\miniforge3\\pkgs")),
@@ -375,7 +386,8 @@ class Windows(Platform):
                          "/v", "01", "/t", "REG_DWORD", "/d", "1", "/f"],
                 reason="Storage Sense empties temp files and the Recycle Bin on a schedule; it is off.",
                 restore="Turn it off in Settings > System > Storage."))
-        findings += virtual_disks(self.local)
+        findings += windows_disks.virtual_disk_findings(
+            ctx, self.local, self.roaming, os.environ.get("ProgramData", sd + "ProgramData"), wsl_distros())
         usage = fsutil.disk_usage(sd)
         if usage["total"] and usage["free"] / usage["total"] < 0.15:
             findings.append(Finding(
@@ -514,24 +526,4 @@ def shadow_storage(ctx, system_drive):
                 reason=f"Restore points use {used // 1024 ** 3} GB with a {percent}% limit.",
                 risk="Fewer restore points are kept; the oldest go first.",
                 restore=f"vssadmin resize shadowstorage /for={system_drive} /on={system_drive} /maxsize={percent}%"))
-    return findings
-
-
-def virtual_disks(local):
-    patterns = [local / "Packages/*/LocalState/ext4.vhdx", local / "wsl/*/ext4.vhdx", local / "Docker/wsl/disk/*.vhdx",
-                local / "Docker/wsl/data/ext4.vhdx", local / "Docker/wsl/main/ext4.vhdx"]
-    findings = []
-    for pattern in patterns:
-        for path in glob.glob(str(pattern)):
-            st = fsutil.lstat(path)
-            if not st or st.st_size < 10 * 1024 ** 3:
-                continue
-            findings.append(Finding(
-                category="config", title=f"WSL or Docker virtual disk never shrinks ({os.path.basename(os.path.dirname(path))})",
-                action=SETTING, level="aggressive", admin=True, size=0, estimate=True, paths=[path],
-                manual=True, command=f"wsl --shutdown; wsl --manage <distro> --set-sparse true  # or: Optimize-VHD -Path \"{path}\" -Mode Full",
-                reason=f"The .vhdx is {st.st_size // 1024 ** 3} GB. Files deleted inside WSL or Docker stay allocated on Windows "
-                       "until the disk is compacted or made sparse.",
-                risk="WSL and Docker must be stopped while the disk is compacted.",
-                restore="Nothing to restore; the disk grows again as needed.", details={"vhdx_size": st.st_size}))
     return findings

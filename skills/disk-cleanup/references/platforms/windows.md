@@ -29,18 +29,46 @@ Items marked `admin` need administrator rights. With `--elevate`, they run in on
 | Category | Items |
 |----------|-------|
 | Temp | `%TEMP%`, `C:\Windows\Temp` (admin) |
-| Caches | Thumbnail and icon caches, INetCache, Chrome, Edge, Brave, Vivaldi, Firefox, Opera, Electron apps in `%APPDATA%`, DirectX, NVIDIA, AMD, and Intel shader caches, pip, uv, Poetry, npm, Yarn, Go, Bun, node-gyp, pnpm, Gradle, Cargo, JetBrains, new Teams, NuGet (`dotnet nuget locals all --clear`), Conda, Maven, Hugging Face, PyTorch, Steam shader cache |
+| Caches | Thumbnail and icon caches, INetCache, Chrome, Edge, Brave, Vivaldi, Firefox, Opera, Electron apps in `%APPDATA%`, DirectX, NVIDIA, AMD, and Intel shader caches, pip, uv, Poetry, npm, Yarn, Go, Bun, node-gyp, pnpm, Gradle, Cargo, JetBrains, new Teams, NuGet (`dotnet nuget locals all --clear`), Conda, Maven, PyTorch, Steam shader cache, Hugging Face model by model ([../rules/huggingface.md](../rules/huggingface.md)) |
 | Packages | Playwright browser revisions no install uses, old Puppeteer and Cypress builds, global npm packages repeated per Node version, old Node versions (never automatic), heavy packages copied into many projects; see [../rules/packages.md](../rules/packages.md) |
 | Logs | `%LOCALAPPDATA%\CrashDumps`, WER archives (user and system), Minidump, LiveKernelReports, `MEMORY.DMP`, old CBS `.cab` files |
 | Trash | `Clear-RecycleBin -DriveLetter <X> -Force` for each chosen drive |
 | System | Delivery Optimization cache, `SoftwareDistribution\Download`, `$Windows.~BT`, `$Windows.~WS`, `$GetCurrent`, `ESD\Download`, `Dism /StartComponentCleanup` (and `/ResetBase` at yolo), `Installer\$PatchCache$` at yolo, Windows.old (manual) |
-| Config | `hiberfil.sys` (`powercfg /h /type reduced` or `/h off`), page file far above RAM, restore point storage over 10% (`vssadmin resize shadowstorage`), Windows Search index over 2 GB, Storage Sense off, WSL and Docker `.vhdx` over 10 GB, CompactOS and reserved storage when under 15% free |
+| Config | `hiberfil.sys` (`powercfg /h /type reduced` or `/h off`), page file far above RAM, restore point storage over 10% (`vssadmin resize shadowstorage`), Windows Search index over 2 GB, Storage Sense off, WSL and Docker `.vhdx` over 10 GB with the empty space inside each, CompactOS and reserved storage when under 15% free |
+| Archive | Folders and files not changed in 180 days that compress well or could move to another drive, with the command for the archiver found (7-Zip, WinRAR, or the built-in `tar`); see [../rules/archive.md](../rules/archive.md) |
 | Programs | Uninstall registry keys (HKLM, WOW6432Node, HKCU); last use from Prefetch (elevated) and UserAssist (programs opened from Start or Explorer, no admin needed); size from `EstimatedSize`. Listed only with a real last-use date; runtimes, updates, drivers, anti-cheat, sync clients, and plugins without a date are never listed |
+
+## Docker and WSL disks
+
+Docker Desktop keeps every image, container, volume, and build cache in one file, `docker_data.vhdx`, by default in `%LOCALAPPDATA%\Docker\wsl\disk`. Each WSL distribution has its own `ext4.vhdx`. These files grow and never shrink, so **`docker prune` frees space inside the disk but nothing on `C:`** until the disk is compacted. The scan finds them through the WSL registry keys and Docker's settings, so disks moved to another folder or drive are found too. When Docker or the distribution is running, it also measures how much is empty; it never starts one that is stopped.
+
+In this order, with the user's yes, because every container and distribution stops:
+
+1. Clean inside first: the Docker findings (dangling images, build cache, unused images and containers). Volumes hold databases and uploads: only the ones the user names, after a copy.
+2. Tell the disk which blocks are free, while Docker is running: `wsl -d docker-desktop -u root -- fstrim /mnt/docker-desktop-disk`. For a distribution: `wsl -d <distro> -u root -- fstrim /`.
+3. Quit Docker Desktop, then `wsl --shutdown`.
+4. The user opens an elevated prompt, runs `diskpart`, and types:
+
+   ```text
+   select vdisk file="C:\Users\<user>\AppData\Local\Docker\wsl\disk\docker_data.vhdx"
+   attach vdisk readonly
+   compact vdisk
+   detach vdisk
+   exit
+   ```
+
+   With the Hyper-V tools (not on Windows Home), `Optimize-VHD -Path <file> -Mode Full` does the same.
+5. Start Docker Desktop and check the containers and volumes, then compare the free space of the drive.
+
+- **Never delete `docker_data.vhdx`** to free space: it is every image, container, and volume.
+- **To move it** to another drive: Docker Desktop, Settings > Resources > Advanced > Disk image location.
+- **`wsl --manage <distro> --set-sparse true` is not recommended.** It covers only a distribution's own disk, not `docker_data.vhdx`, and WSL has blocked it or marked it experimental because of possible data corruption.
+- **A disk with no registered distribution** may be left over from an old install, such as `Docker\wsl\data\ext4.vhdx`. Check with `wsl --list --verbose` and ask before deleting it.
 
 ## Manual steps
 
 - **Windows.old:** Settings > System > Storage > Temporary files > Previous Windows installation(s). Removing it by hand needs ownership changes; use Settings or `cleanmgr /d C:`.
-- **WSL disks:** `wsl --shutdown`, then `wsl --manage <distro> --set-sparse true` (WSL 2.0 or newer), or compact with `Optimize-VHD -Path <file> -Mode Full` (Hyper-V module, elevated). For Docker Desktop, prune first, then lower the disk limit in Settings > Resources > Advanced.
+- **WSL and Docker disks:** see [Docker and WSL disks](#docker-and-wsl-disks).
 - **Page file:** System Properties > Advanced > Performance > Settings > Advanced > Virtual memory > System managed size.
 - **Store apps:** not listed by the scan; Settings > Apps > Installed apps sorted by size.
 

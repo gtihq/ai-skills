@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from cleanup import elevate, fsutil, scanners  # noqa: E402
+from cleanup import elevate, fsutil, huggingface, scanners  # noqa: E402
 from cleanup.clean import (MAX_SCAN_AGE_HOURS, Guard, choose, execute, load_scan, run_command,  # noqa: E402
                            scan_age_hours)
 from cleanup.drives import select  # noqa: E402
@@ -81,11 +81,13 @@ def cmd_scan(args):
         return 2
     ctx = Context(level=level, prefs=prefs, drives=drives, selected=selected, elevated=fsutil.is_elevated(),
                   jobs=args.jobs or min(16, (os.cpu_count() or 4) * 2))
-    wanted = set(args.categories or CATEGORIES)
+    wanted = ctx.categories = set(args.categories or CATEGORIES)
     tasks = {}
     if wanted & {"temp", "caches", "logs", "trash", "system", "dev", "downloads"}:
         tasks["targets"] = lambda: scanners.scan_targets(platform, ctx)
         tasks["commands"] = lambda: scanners.scan_commands(platform, ctx)
+    if "caches" in wanted:
+        tasks["huggingface"] = lambda: huggingface.findings(ctx)
     if "system" in wanted:
         tasks["system"] = lambda: platform.system_findings(ctx)
     if "config" in wanted:
@@ -93,7 +95,7 @@ def cmd_scan(args):
     if "programs" in wanted:
         tasks["programs"] = lambda: [f for f in platform.programs(ctx) if f]
     data_summary = {}
-    if wanted & {"duplicates", "dev", "downloads", "packages", "large"}:
+    if wanted & {"duplicates", "dev", "downloads", "packages", "archive", "large"}:
         def data():
             findings, summary = scanners.scan_data(platform, ctx)
             data_summary.update(summary)
@@ -119,7 +121,7 @@ def cmd_scan(args):
         "created_epoch": time.time(), "system": f"{pyplatform.system()} {pyplatform.release()} ({platform.name})",
         "level": level, "auto": auto, "elevated": ctx.elevated, "du": f"{du[0]} ({du[1]})" if du else None,
         "drives": [d.to_dict() for d in drives], "selected": [d.id for d in selected],
-        "seconds": round(time.time() - started, 1), "timings": timings, "notes": ctx.notes, "data": data_summary,
+        "seconds": round(time.time() - started, 1), "timings": timings, "notes": ctx.notes, "archivers": ctx.archivers, "data": data_summary,
         "findings": [f.to_dict() for f in sorted(findings, key=lambda f: (f.category, -f.size))],
     }
     folder = Path(args.out) if args.out else gti_dir(machine_name(), "scans", stamp())

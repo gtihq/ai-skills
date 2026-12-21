@@ -5,6 +5,7 @@ from __future__ import annotations
 import glob
 import hashlib
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -16,6 +17,8 @@ REPARSE_POINT = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT: symlinks, junctions, clou
 RECALL_ON_OPEN = 0x40000  # FILE_ATTRIBUTE_RECALL_ON_OPEN: cloud file not on disk
 RECALL_ON_DATA_ACCESS = 0x400000
 OFFLINE = 0x1000
+# Caches whose files are hardlinked into environments and projects instead of being copied.
+LINK_STORES = re.compile(r"[\\/](uv|\.bun|pnpm|\.pnpm-store)([\\/]|$)", re.I)
 
 DAY = 86400
 
@@ -57,6 +60,12 @@ def allocated(st):
     return blocks * 512 if blocks is not None else st.st_size
 
 
+def arrived(st):
+    """When the content was last changed or arrived on this disk, whichever is later: files extracted from an
+    archive or copied from another disk keep an old change time."""
+    return max(st.st_mtime, getattr(st, "st_birthtime", st.st_ctime))
+
+
 def norm(path):
     path = os.path.normpath(os.path.abspath(str(path)))
     return path.lower() if IS_WINDOWS else path
@@ -72,18 +81,22 @@ def is_under(path, root):
 class Tree:
     """Size, file count, and newest change time of a folder tree."""
 
-    __slots__ = ("size", "files", "newest", "errors")
+    __slots__ = ("size", "files", "newest", "read", "errors", "linked")
 
     def __init__(self):
         self.size = 0
         self.files = 0
         self.newest = 0.0
+        self.linked = 0  # bytes of files that also have a name outside the tree: deleting the tree keeps them
+        self.read = 0.0  # newest access time of a file; a folder's own is useless, listing it is an access
         self.errors = 0
 
 
-def tree(path, skip=(), stop=None, older_than=None, seen=None):
-    """Walks a tree without following links or entering `skip` paths. `older_than` counts only old files."""
+def tree(path, skip=(), stop=None, older_than=None, seen=None, links=False):
+    """Walks a tree without following links or entering `skip` paths. `older_than` counts only old files.
+    `links` finds hardlinks on Windows too, where listing a folder does not tell: it asks for each file, so it is slower."""
     result = Tree()
+    names = {}  # file -> [names still outside the tree, size]
     seen = seen if seen is not None else set()
     skip = {norm(p) for p in skip}
     cutoff = time.time() - older_than * DAY if older_than else None
@@ -115,16 +128,24 @@ def tree(path, skip=(), stop=None, older_than=None, seen=None):
                         continue
                     stack.append(entry.path)
                     continue
+                if links and IS_WINDOWS:
+                    st = lstat(entry.path) or st
                 key = (st.st_dev, st.st_ino) if st.st_ino else None
                 if key and st.st_nlink > 1:
+                    if key in names:
+                        names[key][0] -= 1
                     if key in seen:
                         continue
                     seen.add(key)
                 result.newest = max(result.newest, st.st_mtime)
+                result.read = max(result.read, st.st_atime)
                 if cutoff is not None and st.st_mtime > cutoff:
                     continue
                 result.size += allocated(st)
                 result.files += 1
+                if key and st.st_nlink > 1:
+                    names[key] = [st.st_nlink - 1, allocated(st)]
+    result.linked = sum(size for outside, size in names.values() if outside > 0)
     return result
 
 
@@ -190,6 +211,14 @@ def fast_size(path):
             if size is not None:
                 return size
     return tree(path).size
+
+
+def cache_size(path):
+    """(bytes that emptying the cache gives back, bytes that stay because other folders link to the same files)."""
+    if not LINK_STORES.search(str(path)):
+        return fast_size(path), 0
+    found = tree(path, links=True)
+    return found.size - found.linked, found.linked
 
 
 def parse_sysinternals_du(text):
@@ -261,11 +290,12 @@ def remove(path):
     target = long_path(path)
     try:
         if stat.S_ISDIR(st.st_mode) and not is_link(st):
-            size = tree(path).size
+            before = tree(path, links=True)
             shutil.rmtree(target, onerror=_make_writable_and_retry)
-            left = tree(path).size if os.path.lexists(path) else 0
-            return max(size - left, 0), ("partly removed: some files are in use or protected" if left else None)
-        size = 0 if is_link(st) else allocated(st)
+            after = tree(path, links=True) if os.path.lexists(path) else Tree()
+            left = after.files
+            return max((before.size - before.linked) - (after.size - after.linked), 0), ("partly removed: some files are in use or protected" if left else None)
+        size = 0 if is_link(st) or st.st_nlink > 1 else allocated(st)  # another name keeps the data
         try:
             os.unlink(target)
         except PermissionError:
@@ -283,26 +313,49 @@ SPECIAL_TEMP_NAMES = (
 )
 
 
-def empty_folder(path, older_than_days=None, keep_names=SPECIAL_TEMP_NAMES):
-    """Deletes the entries of a folder, keeping the folder. Skips sockets, locks, and entries touched recently."""
-    freed, errors, removed = 0, [], 0
+def in_use(path, st, cutoff):
+    """True when an entry, or anything inside it, was changed or read after `cutoff`. The access time of a folder
+    itself does not count: the scan updates it by listing the folder."""
+    if stat.S_ISDIR(st.st_mode) and not is_link(st):
+        inside = tree(path)
+        return max(st.st_mtime, inside.newest, inside.read) > cutoff
+    return max(st.st_mtime, st.st_atime) > cutoff  # read recently means a program may still use it
+
+
+def disposable(path, older_than_days, keep_names=SPECIAL_TEMP_NAMES):
+    """The entries of a folder that emptying it deletes: whole entries nobody used since the cutoff."""
     cutoff = time.time() - older_than_days * DAY if older_than_days else None
-    try:
-        entries = list(os.scandir(path))
-    except OSError as error:
-        return 0, 0, [f"{path}: {error}"]
-    for entry in entries:
+    for entry in os.scandir(path):
         if any(entry.name.startswith(prefix) for prefix in keep_names):
             continue
         st = lstat(entry.path)
         if st is None or stat.S_ISSOCK(st.st_mode) or stat.S_ISFIFO(st.st_mode):
             continue
-        if cutoff is not None:
-            newest = max(st.st_mtime, st.st_atime)  # read recently means a program may still use it
-            if stat.S_ISDIR(st.st_mode) and not is_link(st):
-                newest = max(newest, tree(entry.path).newest)
-            if newest > cutoff:
-                continue
+        if cutoff is None or not in_use(entry.path, st, cutoff):
+            yield entry
+
+
+def disposable_size(path, older_than_days):
+    """What emptying the folder would free, by the same rule the cleaner applies."""
+    try:
+        return sum(tree(entry.path).size for entry in disposable(path, older_than_days))
+    except OSError:
+        return 0
+
+
+def empty_folder(path, older_than_days=None, keep_names=SPECIAL_TEMP_NAMES, refuse=None):
+    """Deletes the entries of a folder, keeping the folder. Skips sockets, locks, and entries touched recently.
+    `refuse` gives the reason one entry must stay, or None."""
+    freed, errors, removed = 0, [], 0
+    try:
+        entries = list(disposable(path, older_than_days, keep_names))
+    except OSError as error:
+        return 0, 0, [f"{path}: {error}"]
+    for entry in entries:
+        reason = refuse(entry.path) if refuse else None
+        if reason:
+            errors.append(f"{entry.path}: {reason}")
+            continue
         size, error = remove(entry.path)
         freed += size
         if error:

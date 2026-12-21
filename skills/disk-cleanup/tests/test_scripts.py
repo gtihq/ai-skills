@@ -8,24 +8,28 @@ temporary directory with a small platform whose home is that directory. Nothing 
 import io
 import json
 import os
+import random
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-from cleanup import elevate, fsutil, packages, scanners, worktrees  # noqa: E402
+from cleanup import archivers, elevate, fsutil, huggingface, packages, scanners, worktrees  # noqa: E402
 from cleanup.clean import Guard, choose, execute  # noqa: E402
 from cleanup.drives import Drive, classify, google_drive_reason, select  # noqa: E402
 from cleanup.model import DEFAULT_PREFERENCES, Finding, parse_human, parse_level, within  # noqa: E402
-from platforms.base import Context, Platform  # noqa: E402
+from platforms.base import Context, Platform, Target  # noqa: E402
 from platforms.linux import group_drives, parse_mountinfo  # noqa: E402
 from platforms.macos import parse_df  # noqa: E402
 from platforms.base import unused_program  # noqa: E402
+from platforms import windows_disks  # noqa: E402
 from platforms.windows import SKIP_PROGRAMS, parse_shadow_storage, parse_userassist, uac_launch  # noqa: E402
 
 DAY = 86400
@@ -544,6 +548,89 @@ class CleanTests(unittest.TestCase):
         self.assertTrue(any(line.get("path") == copy and line["action"] == "delete" for line in lines))
 
 
+    def test_excluded_and_denied_paths_inside_a_folder_being_emptied_stay(self):
+        write(self.home / "tmp/repo/deep/work.txt")
+        write(self.home / "tmp/pref/a.txt")
+        write(self.home / "tmp/junk/a.txt")
+        self.guard.exclude.append(str(self.home / "tmp/pref"))
+        f = self.finding(paths=[str(self.home / "tmp")])
+        result = execute([f], self.guard, self.home / "out/manifest.jsonl",
+                         exclude_paths=[str(self.home / "tmp/repo/deep")])[0]
+        self.assertEqual(sorted(os.listdir(self.home / "tmp")), ["pref", "repo"])
+        self.assertEqual(len(result["problems"]), 2)
+
+    def test_the_scan_promises_only_what_emptying_a_temp_folder_deletes(self):
+        write(self.home / "tmp/idle/a.bin", b"x" * 8000, age_days=9)
+        write(self.home / "tmp/busy/old.bin", b"x" * 8000, age_days=9)
+        write(self.home / "tmp/busy/new.bin", b"x")
+        for name in ("idle", "busy"):  # old folder, but listed just now, as the scan does
+            old = time.time() - 9 * DAY
+            os.utime(self.home / "tmp" / name, (time.time(), old))
+        promised = fsutil.disposable_size(str(self.home / "tmp"), 2)
+        freed, _, _ = fsutil.empty_folder(str(self.home / "tmp"), 2)
+        self.assertEqual(promised, freed)
+        self.assertGreaterEqual(freed, 8000)
+        self.assertEqual(os.listdir(self.home / "tmp"), ["busy"])
+
+    def test_a_command_that_removes_its_own_folder_still_reports_the_space_it_freed(self):
+        gone = os.path.dirname(write(self.home / "old/data.bin"))
+        f = self.finding(action="command", command=["tool"], paths=[gone])
+        measured = []
+
+        def usage(path):
+            measured.append(os.path.isdir(path))
+            return {"total": 10, "used": 0, "free": 5 if len(measured) == 1 else 9}
+
+        def run(*_, **__):
+            fsutil.remove(gone)
+            return subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(fsutil, "disk_usage", side_effect=usage), mock.patch("cleanup.clean.subprocess.run", run):
+            result = execute([f], self.guard, self.home / "out/manifest.jsonl")[0]
+        self.assertEqual((measured, result["freed"]), ([True, True], 4))
+
+
+class HardlinkTests(unittest.TestCase):
+    """uv, pnpm, and Bun link the files of their cache into every environment: deleting the cache keeps the data."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        self.cache = self.home / "uv/cache"
+        shared = write(self.cache / "archive/torch.bin", b"t" * 80000)
+        write(self.cache / "wheels/only-here.bin", b"w" * 20000)
+        inside = write(self.cache / "archive/twice.bin", b"i" * 40000)
+        os.link(inside, self.cache / "archive/twice-again.bin")
+        (self.home / "project/.venv").mkdir(parents=True)
+        os.link(shared, self.home / "project/.venv/torch.bin")
+
+    def test_the_scan_leaves_out_files_an_environment_still_uses(self):
+        class Uv(FakePlatform):
+            def targets(self, ctx):
+                return [Target("caches", "uv cache", (str(Path(self.home) / "uv/cache"),))]
+        found = scanners.scan_targets(Uv(self.home), context(self.home))[0]
+        self.assertGreaterEqual(found.size, 60000)
+        self.assertLess(found.size, 80000)
+        self.assertIn("environments", found.reason)
+        self.assertGreaterEqual(found.details["linked"], 80000)
+
+    def test_a_virtual_environment_is_sized_without_the_files_the_cache_also_holds(self):
+        venv = self.home / "project/.venv"
+        write(venv / "pyvenv.cfg", b"uv = 0.9")
+        write(venv / "own.bin", b"o" * 70000)
+        findings, _ = scanners.scan_data(FakePlatform(self.home), context(self.home))
+        found = next(f for f in findings if f.title == ".venv in project")
+        self.assertGreaterEqual(found.size, 70000)
+        self.assertLess(found.size, 80000)
+
+    def test_the_cleaner_reports_only_what_came_back(self):
+        freed, _, errors = fsutil.empty_folder(str(self.cache))
+        self.assertEqual(errors, [])
+        self.assertGreaterEqual(freed, 60000)
+        self.assertLess(freed, 80000)
+        self.assertEqual((self.home / "project/.venv/torch.bin").stat().st_size, 80000)
+
+
 class ProgramTests(unittest.TestCase):
     def test_a_program_without_a_last_use_date_is_never_called_unused(self):
         ctx = context(Path(tempfile.gettempdir()))
@@ -713,6 +800,251 @@ class ElevateTests(unittest.TestCase):
                           command=["journalctl", "--vacuum-size=200M"])
         self.assertEqual(choose([journal], "aggressive", categories=["logs"], run_commands=True)[0], [])
         self.assertEqual(choose([journal], "aggressive", categories=["logs"], run_commands=True, elevated=True)[0], [journal])
+
+
+class HuggingFaceTests(unittest.TestCase):
+    HASH_A, HASH_B = "a" * 64, "b" * 64
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(os.path.realpath(self.tmp.name))
+        self.root = self.home / ".cache/huggingface"
+        self.hub = self.root / "hub"
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("HF_", "HUGGINGFACE_", "XDG_CACHE"))}
+        patcher = mock.patch.dict(os.environ, clean, clear=True)
+        patcher.start()
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(patcher.stop)
+        write(self.root / "token", b"hf_secret")
+        write(self.root / "stored_tokens", b"hf_secret")
+
+    def repo(self, name, blob=None, revision="r1", ref="main", store=None):
+        folder = self.hub / f"models--org--{name}"
+        if blob:
+            write(folder / "blobs/etag", blob)
+        if ref:
+            write(folder / "refs" / ref, revision.encode())
+        if store:
+            (folder / "blobs").mkdir(parents=True, exist_ok=True)
+            try:
+                os.symlink(Path("../../blobs") / store[:2] / store, folder / "blobs" / f"link-{store[:2]}")
+            except OSError:
+                self.skipTest("symlinks are not allowed for this user")
+        return folder
+
+    def store(self, digest, data):
+        write(self.hub / "blobs/.huggingface-shared-blobs", b"1\n")
+        write(self.hub / "blobs" / digest[:2] / digest, data)
+
+    def find(self, hf="hf"):
+        ctx = context(self.home)
+        ctx.home = self.home
+        with mock.patch.object(huggingface, "hf_command", return_value=hf):
+            return {f.title: f for f in huggingface.findings(ctx)}
+
+    def test_the_login_token_is_never_deleted_or_emptied_with_its_folder(self):
+        write(self.root / "xet/chunk", b"x" * 5000)
+        drive = Drive(id="T", mountpoints=[str(self.home)], system=True)
+        guard = Guard(FakePlatform(self.home), [drive], ["T"])
+        self.assertIsNotNone(guard.check(str(self.root / "token")))
+        self.assertIn("protected", guard.check(str(self.root), contents=True))
+        self.assertIsNone(guard.check(str(self.root / "xet"), contents=True))
+        for f in self.find().values():
+            self.assertNotIn(str(self.root), f.paths)
+
+    def test_no_platform_empties_the_whole_cache(self):
+        for name in ("windows", "linux", "macos"):
+            text = (SCRIPTS / "platforms" / f"{name}.py").read_text(encoding="utf-8")
+            self.assertNotIn("huggingface", text)
+
+    def test_a_model_counts_only_the_shared_files_no_other_model_uses(self):
+        self.store(self.HASH_A, b"a" * 50000)
+        self.store(self.HASH_B, b"b" * 70000)
+        self.repo("one", b"o" * 100, store=self.HASH_A)
+        self.repo("two", b"t" * 100, store=self.HASH_A)
+        self.repo("two", store=self.HASH_B)
+        found = self.find()
+        one, two = found["Hugging Face model org/one"], found["Hugging Face model org/two"]
+        self.assertLess(one.size, 50000)
+        self.assertGreaterEqual(two.size, 70000)
+        self.assertLess(two.size, 120000)
+        self.assertEqual((one.level, one.action), ("yolo", "command"))
+        self.assertEqual(one.command[:4], ["hf", "cache", "rm", "model/org/one"])
+
+    def test_without_hf_a_model_with_shared_files_is_only_reported(self):
+        self.store(self.HASH_A, b"a" * 50000)
+        self.repo("linked", b"o" * 100, store=self.HASH_A)
+        self.repo("plain", b"p" * 9000)
+        found = self.find(hf=None)
+        self.assertEqual(found["Hugging Face model org/linked"].action, "report")
+        self.assertEqual(found["Hugging Face model org/plain"].action, "delete")
+
+    def test_only_old_unfinished_downloads_are_deleted(self):
+        folder = self.repo("half", b"o" * 100)
+        old = write(folder / "blobs/x.1.incomplete", b"i" * 9000, age_days=5)
+        write(folder / "blobs/y.2.incomplete", b"i" * 9000)
+        f = self.find()["Unfinished Hugging Face downloads (1)"]
+        self.assertEqual((f.paths, f.level, f.action), ([old], "safe", "delete"))
+
+    def test_old_revisions_and_unlinked_shared_files_are_pruned_but_never_automatically(self):
+        self.store(self.HASH_A, b"a" * 50000)
+        folder = self.repo("multi", b"o" * 100, revision="new")
+        write(folder / "snapshots/new/model.bin", b"n" * 4000)
+        write(folder / "snapshots/old/model.bin", b"p" * 6000)
+        f = self.find()["Old Hugging Face revisions and files no model uses"]
+        self.assertFalse(f.auto)
+        self.assertGreaterEqual(f.size, 56000)
+        self.assertIn("org/multi (1)", f.reason)
+
+    def test_the_cache_follows_its_environment_variables(self):
+        with mock.patch.dict(os.environ, {"HF_HOME": str(self.home / "models")}):
+            self.assertEqual(huggingface.hub_dir(self.home), self.home / "models/hub")
+            self.assertIn(str(self.home / "models/token"), huggingface.secret_paths(self.home))
+        with mock.patch.dict(os.environ, {"HF_HUB_CACHE": str(self.home / "h")}):
+            self.assertEqual(huggingface.hub_dir(self.home), self.home / "h")
+
+
+class VirtualDiskTests(unittest.TestCase):
+    GB = 1024 ** 3
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def find(self, distros, size, used=None):
+        df = f"Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sde 999 {(used or 0) // 1024} 1 5% /mnt/x\n"
+
+        def fake(argv, timeout=60, shell=False):
+            if "--running" in argv:
+                return "docker-desktop\0\nUbuntu\n" if used is not None else ""
+            return df
+        with mock.patch.object(windows_disks, "size_on_disk", return_value=size), \
+                mock.patch.object(windows_disks.fsutil, "run", side_effect=fake):
+            return windows_disks.virtual_disk_findings(context(self.home), self.home / "local", self.home / "roaming",
+                                                       self.home / "pd", distros)
+
+    def test_docker_data_shows_how_much_comes_back_and_how(self):
+        main = self.home / "local/Docker/wsl/main"
+        write(main / "ext4.vhdx")
+        disk = write(self.home / "local/Docker/wsl/disk/docker_data.vhdx")
+        found = self.find([("docker-desktop", "\\\\?\\" + str(main), "ext4.vhdx")], 70 * self.GB, 46 * self.GB)
+        data = next(f for f in found if "docker_data" in f.title)
+        self.assertEqual((data.paths, data.size), ([disk], 24 * self.GB))
+        self.assertTrue(data.manual)
+        self.assertIn("compact vdisk", data.command)
+        self.assertIn("fstrim /mnt/docker-desktop-disk", data.command)
+        self.assertNotIn("sparse", data.command)
+
+    def test_docker_disk_moved_to_another_folder_is_found_through_its_distribution(self):
+        write(self.home / "elsewhere/DockerDesktopWSL/main/ext4.vhdx")
+        disk = write(self.home / "elsewhere/DockerDesktopWSL/disk/docker_data.vhdx")
+        found = self.find([("docker-desktop", str(self.home / "elsewhere/DockerDesktopWSL/main"), "")], 20 * self.GB)
+        self.assertIn(disk, [f.paths[0] for f in found])
+
+    def test_a_stopped_distribution_is_never_started_and_an_unregistered_disk_is_called_a_leftover(self):
+        write(self.home / "local/wsl/a/ext4.vhdx")
+        write(self.home / "local/Docker/wsl/data/ext4.vhdx")
+        found = self.find([("Debian", str(self.home / "local/wsl/a"), "ext4.vhdx")], 20 * self.GB, 5 * self.GB)
+        by_path = {f.paths[0]: f for f in found}
+        self.assertEqual(by_path[str(self.home / "local/wsl/a/ext4.vhdx")].size, 0)
+        self.assertIn("No registered", by_path[str(self.home / "local/Docker/wsl/data/ext4.vhdx")].reason)
+
+    def test_small_disks_are_not_listed(self):
+        write(self.home / "local/Docker/wsl/disk/docker_data.vhdx")
+        self.assertEqual(self.find([], 2 * self.GB), [])
+
+
+class ArchiveTests(unittest.TestCase):
+    TEXT = b"the same line of a log file, again and again\n" * 40000   # 1.8 MB, compresses well
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def old(self, path, data=None):
+        return write(self.home / path, self.TEXT if data is None else data, age_days=400)
+
+    def find(self, **prefs):
+        ctx = context(self.home, min_archive_mb=1, **prefs)
+        ctx.categories = {"archive"}
+        ctx.drives[0].free = 1024 ** 4
+        self.ctx = ctx
+        # Files written by a test were created today, so their real arrival time would never look old.
+        with mock.patch.object(fsutil, "arrived", side_effect=lambda st: st.st_mtime), \
+                mock.patch.object(scanners, "walk_data", side_effect=self.walk):
+            findings, _ = scanners.scan_data(FakePlatform(self.home), ctx)
+        return {os.path.relpath(f.paths[0], self.home).replace(os.sep, "/"): f for f in findings if f.category == "archive"}
+
+    @staticmethod
+    def walk(platform, ctx, roots):
+        walker, result = scanners.Walker(platform, ctx), scanners.WalkResult()
+        result.merge(walker.walk_many([(r, r, None, True, None, True) for r in roots]))
+        return result
+
+    def test_cold_folders_are_offered_whole_and_active_or_program_folders_are_not(self):
+        self.old("Documents/reports/2019/a.log")
+        self.old("Documents/reports/2020/b.log")
+        self.old("work/active/data/dump.sql")
+        write(self.home / "work/active/package.json", b"{}")
+        self.old("tools/app/app.exe")
+        self.old("tools/app/data/pack.txt")
+        self.old(".ssh/huge.log")
+        self.old("unity/Assets/textures/a.txt")
+        write(self.home / "unity/ProjectSettings/p.asset")
+        self.old("server/world/dump.txt")
+        write(self.home / "server/server.jar")
+        found = self.find()
+        self.assertEqual(list(found), ["Documents/reports"])
+        f = found["Documents/reports"]
+        self.assertTrue(f.manual and not f.auto)
+        self.assertLess(f.details["packed_size"], f.details["original_size"] / 2)
+
+    def test_a_folder_that_arrived_today_is_not_old(self):
+        self.old("Documents/copied/a.log")
+        ctx = context(self.home, min_archive_mb=1)
+        findings, _ = scanners.scan_data(FakePlatform(self.home), ctx)
+        self.assertEqual([f for f in findings if f.category == "archive"], [])
+
+    def test_content_already_compressed_is_only_worth_moving(self):
+        from cleanup import archive
+        noise = random.Random(1).randbytes(3 * 1024 * 1024)
+        self.old("Videos/trip/a.mp4", noise)
+        with mock.patch.object(archive, "MOVE_MIN", 1024):
+            f = self.find()["Videos/trip"]
+        self.assertEqual(f.details["kind"], "move")
+        self.assertIsNone(f.command)
+        self.assertIn("connect an external drive", f.reason)
+
+    def test_an_archive_finding_is_never_run_by_the_cleaner(self):
+        self.old("Documents/reports/a.log")
+        f = self.find()["Documents/reports"]
+        chosen, skipped = choose([f], "yolo", ids=[f.id], run_commands=True, allow_system=True)
+        self.assertEqual(chosen, [])
+        self.assertIn("manual", skipped[0][1])
+
+    def test_every_archiver_on_this_machine_makes_a_valid_archive_without_node_modules(self):
+        tools = archivers.find()
+        if not tools:
+            self.skipTest("no archiver on this machine")
+        source = self.home / "my project's data"
+        write(source / "src/build/kept.txt", b"kept" * 100)
+        write(source / "node_modules/x/dropped.txt", b"dropped" * 100)
+        write(source / "app/node_modules/y/dropped.txt", b"dropped" * 100)
+        for tool in tools:
+            with self.subTest(tool.name):
+                archive = str(self.home / "out dir" / f"copy{tool.kind}{tool.ext}")
+                line = archivers.command_line(os.path.dirname(archive), *tool.commands(str(source), archive))
+                shell = ["powershell", "-NoProfile", "-Command", line + "; exit $LASTEXITCODE"] if os.name == "nt" \
+                    else ["sh", "-c", line]
+                done = subprocess.run(shell, capture_output=True, text=True, errors="replace")
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                listing = [tool.exe, "-tf", archive] if tool.kind == "tar" else [tool.exe, "l", archive]
+                names = subprocess.run(listing, capture_output=True, text=True, errors="replace").stdout
+                self.assertIn("kept.txt", names)
+                self.assertNotIn("dropped.txt", names)
+                self.assertTrue((source / "node_modules/x/dropped.txt").exists())
 
 
 class PrefsTests(unittest.TestCase):
