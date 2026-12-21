@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { evaluate, scanText } from "../src/engine.mjs";
 import { scanHistory } from "../src/history/index.mjs";
 import { install, status, uninstall } from "../src/install.mjs";
+import { resolvePackageRoot } from "../src/resolve.mjs";
 
 const MAX_SCAN_BYTES = 2 * 1024 * 1024;
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", ".gti"]);
@@ -15,6 +16,7 @@ Usage:
   node packages/leakguard/bin/leakguard.mjs install --agent <ids|all> --scope project|user [--dest <dir>] [--dry-run]
   node packages/leakguard/bin/leakguard.mjs uninstall --agent <ids|all> --scope project|user [--dest <dir>] [--dry-run]
   node packages/leakguard/bin/leakguard.mjs status [--agent <ids|all>] [--dest <dir>]
+  node packages/leakguard/bin/leakguard.mjs root
   node packages/leakguard/bin/leakguard.mjs test "<command>" [--agent claude]
   node packages/leakguard/bin/leakguard.mjs scan <file|dir> [--json]
   node packages/leakguard/bin/leakguard.mjs history [--sources <list>] [--since <days>] [--repo <path>] [--json] [--out <dir>]
@@ -149,6 +151,14 @@ if (!command || command === "--help" || command === "-h") {
         io.out(`${row.agent.padEnd(13)}${row.scope.padEnd(9)}${row.installed ? "installed" : "not installed"}${
             row.path ? `  ${row.path}` : row.note ? `  ${row.note}` : ""
         }`);
+    }
+} else if (command === "root") {
+    const root = resolvePackageRoot();
+    if (root) {
+        io.out(root);
+    } else {
+        io.err("root: no Leak Guard install found. Run install, or set LEAKGUARD_HOME.");
+        process.exitCode = 1;
     }
 } else if (command === "test") {
     const text = positionals.join(" ").trim();

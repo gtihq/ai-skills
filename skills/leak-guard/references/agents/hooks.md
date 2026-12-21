@@ -4,7 +4,7 @@ Leakguard writes a command hook for six agents and an in-process plugin shim for
 
 | Agent | Kind | Event | Config path (project / user) | Block contract | Doc URL |
 |-------|------|-------|------------------------------|----------------|---------|
-| cursor | Command hook | `preToolUse` | `<project>/.cursor/hooks.json` / `~/.cursor/hooks.json` | `stdin`; exit code `2` blocks, or exit `0` with stdout JSON `{"permission":"deny","user_message":"..."}`. Exit `2` wins over JSON allow | https://cursor.com/docs/hooks |
+| cursor | Command hook | `hooks.preToolUse` | `<project>/.cursor/hooks.json` / `~/.cursor/hooks.json` | `stdin`; exit code `2` blocks, or exit `0` with stdout JSON `{"permission":"deny","user_message":"..."}`. Exit `2` wins over JSON allow. Cursor 2.x (Agents Window) reads the nested `hooks.preToolUse` array; the installer writes that shape and migrates a marked flat `preToolUse` entry left by Cursor 1.x | https://cursor.com/docs/agent/hooks |
 | claude | Command hook | `PreToolUse` | `<project>/.claude/settings.json` / `~/.claude/settings.json` | `stdin`; exit `2` with a reason on stderr, or exit `0` with `hookSpecificOutput.permissionDecision: "deny"`. Exit `2` wins | https://code.claude.com/docs/en/hooks |
 | codex | Command hook | `PreToolUse` | `<project>/.codex/hooks.json` / `~/.codex/hooks.json` | `stdin`; exit `2` with a reason on stderr, or stdout JSON with `hookSpecificOutput.permissionDecision: "deny"`. Hooks must be reviewed and trusted in `/hooks` | https://developers.openai.com/codex/hooks |
 | antigravity | Command hook | `PreToolUse` | `<project>/.agents/hooks.json` / `~/.gemini/config/hooks.json` | `stdin` with camelCase fields; stdout JSON `{"decision":"deny","reason":"..."}`. Exit-code blocking is not documented on this page | https://antigravity.google/docs/hooks/ |
@@ -18,6 +18,7 @@ Leakguard writes a command hook for six agents and an in-process plugin shim for
 Notes:
 
 - Install paths are verified against `src/install.mjs` in the Leakguard package. Hook contracts and event names come from each agent's official documentation where available.
+- Every installed hook command and plugin shim resolves the package at runtime: `LEAKGUARD_HOME`, then `<GTI_HOME or ~/.gti>/leak-guard/tools`, then an installed skill pointer. The files contain no absolute user path, so one git-tracked config works on every machine. `install` refreshes the shared copy.
 - Codex and Kilo plugin or hook surfaces run outside the normal tool sandbox. Trust is part of the design.
 - Copilot also reads `.claude/settings.json`; the installer uses a dedicated hook file so it does not overwrite another agent's config.
 - Cursor, OpenCode, and Copilot also read `.claude/skills` and `.agents/skills`, so one skill install can be found by more than one agent.

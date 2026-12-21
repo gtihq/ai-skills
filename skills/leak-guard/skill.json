@@ -9,7 +9,7 @@
     "rootPointer": "scripts/leakguard.root",
     "harnessNotes": {
         "*": "This skill drives packages/leakguard. Read scripts/leakguard.root for the absolute package path; if you copied the skill folder by hand without the install command, locate packages/leakguard in the gti-skills repository and use its bin/leakguard.mjs and bin/leakguard-hook.mjs paths.",
-        "cursor": "The guard installs as a command hook (preToolUse) in .cursor/hooks.json or ~/.cursor/hooks.json.",
+        "cursor": "The guard installs as a command hook under hooks.preToolUse in .cursor/hooks.json or ~/.cursor/hooks.json, the Cursor 2.x shape; install migrates an old flat preToolUse entry.",
         "claude": "The guard installs as a command hook (PreToolUse) in .claude/settings.json or ~/.claude/settings.json.",
         "codex": "The guard installs as a command hook (PreToolUse) in .codex/hooks.json or ~/.codex/hooks.json. Hooks must be reviewed and trusted in /hooks before they run.",
         "antigravity": "The guard installs as a command hook (PreToolUse) in .agents/hooks.json or ~/.gemini/config/hooks.json.",

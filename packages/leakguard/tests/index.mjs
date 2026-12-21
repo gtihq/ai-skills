@@ -10,3 +10,4 @@ import "./precision-fixtures.test.mjs";
 import "./redaction.test.mjs";
 import "./round2-fixtures.test.mjs";
 import "./rules.test.mjs";
+import "./shim.test.mjs";

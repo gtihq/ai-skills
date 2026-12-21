@@ -2,7 +2,7 @@
 
 ## Config locations
 
-Two optional JSON files are merged. The user file is `<GTI_HOME>/leak-guard/config.json`, with `GTI_HOME` replacing `~/.gti`. The project file is `<cwd>/.leakguard.json` and overrides the user file. Project config is the default place to tune; a user config change is gated and stays pending in autonomous mode.
+Two optional JSON files are merged. The user file is `<GTI_HOME>/leak-guard/config.json`, with `GTI_HOME` replacing `~/.gti`. The project file is the nearest `.leakguard.json` at or above the working directory. The search walks up to the outermost git working tree that contains the directory, or to the filesystem root when there is no git repository; the nearest file wins. Choosing the outermost git root keeps a workspace level `.leakguard.json` in effect inside the separate clones created under that workspace, which each carry their own `.git`. The project file overrides the user file key by key: scalars and arrays replace, `severity` keys merge. Project config is the default place to tune; a user config change is gated and stays pending in autonomous mode.
 
 ```json
 {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { COMMAND_AGENTS, MARKER, PLUGIN_INSTALL_AGENTS, hookCommand, install, status, uninstall } from "../src/install.mjs";
+import { COMMAND_AGENTS, MARKER, PACKAGE_ROOT, PLUGIN_INSTALL_AGENTS, hookCommand, install, status, uninstall } from "../src/install.mjs";
 
 function fixture() {
     const root = mkdtempSync(join(tmpdir(), "lg-install-"));
@@ -62,7 +62,7 @@ test("install is idempotent and does not add a second entry or backup", () => {
         assert.deepEqual(readdirSync(join(project, ".cursor")), before);
 
         const config = JSON.parse(readFileSync(join(project, ".cursor", "hooks.json"), "utf8"));
-        assert.equal(config.preToolUse.length, 1);
+        assert.equal(config.hooks.preToolUse.length, 1);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
@@ -117,7 +117,7 @@ test("dry run writes nothing", () => {
     const { root, project, home, options } = fixture();
     try {
         const { actions } = install("all", { ...options, dryRun: true });
-        assert.ok(actions.every((action) => action.action === "would-install" || action.action === "skip"));
+        assert.ok(actions.every((action) => action.action === "would-install" || action.action === "skip" || action.action === "would-copy" || action.action === "up-to-date"));
         assert.equal(existsSync(join(project, ".claude", "settings.json")), false);
         assert.equal(existsSync(join(project, ".cursor", "hooks.json")), false);
     } finally {
@@ -150,16 +150,20 @@ test("user scope installs under the overridden home", () => {
     }
 });
 
-test("the hook command uses node and the absolute hook path", () => {
-    const root = "/opt/leakguard";
-    const hookPath = join(root, "bin", "leakguard-hook.mjs");
-    const command = hookCommand("claude", root);
-    assert.ok(command.startsWith("node "));
-    assert.ok(command.includes(hookPath));
+test("the hook command resolves the package at runtime and carries no absolute path", () => {
+    const command = hookCommand("claude");
+    assert.ok(command.includes("LEAKGUARD_HOME"));
+    assert.ok(command.includes("GTI_HOME"));
+    assert.ok(command.includes("/leak-guard/tools"));
+    assert.ok(command.includes("leakguard-hook.mjs"));
     assert.ok(command.includes("--agent claude"));
+    assert.ok(command.includes("exit 0"));
+    assert.equal(command.includes(PACKAGE_ROOT), false);
+    assert.equal(command.includes("/home/"), false);
+    assert.equal(command.includes("/Users/"), false);
 });
 
-test("plugin shims re-export the package plugin by file URL and use the documented paths", () => {
+test("plugin shims re-export the package plugin through the runtime resolver", () => {
     const { root, project, home, options } = fixture();
     try {
         install("opencode,kilo", options);
@@ -171,9 +175,12 @@ test("plugin shims re-export the package plugin by file URL and use the document
                     const path = configPath(agent, scope, project, home).replace(/\.mjs$/, suffix);
                     const source = readFileSync(path, "utf8");
                     assert.ok(source.includes("// leakguard"), path);
-                    assert.ok(source.includes("export { LeakGuard, default }"), path);
-                    assert.ok(source.includes("file:///"), path);
-                    assert.ok(source.includes("plugins/opencode/leakguard.mjs"), path);
+                    assert.ok(source.includes("LEAKGUARD_HOME"), path);
+                    assert.ok(source.includes("leak-guard\", \"tools\""), path);
+                    assert.ok(source.includes("plugins\", \"opencode\", \"leakguard.mjs\""), path);
+                    assert.equal(source.includes("file:///"), false, path);
+                    assert.equal(source.includes(PACKAGE_ROOT), false, path);
+                    assert.equal(source.includes("/home/"), false, path);
                 }
             }
         }
@@ -212,6 +219,120 @@ test("plugin shim install backs up an existing file and uninstall removes only m
     }
 });
 
+test("cursor writes the hook under hooks.preToolUse with version 1", () => {
+    const { root, project, options } = fixture();
+    try {
+        const { actions } = install("cursor", options);
+        assert.equal(actions.find((action) => action.agent === "cursor").action, "install");
+
+        const path = join(project, ".cursor", "hooks.json");
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        assert.equal(config.version, 1);
+        assert.equal(config.preToolUse, undefined, "no legacy flat entry");
+        assert.equal(config.hooks.preToolUse.length, 1);
+        assert.ok(config.hooks.preToolUse[0].command.includes(MARKER));
+
+        assert.equal(status("cursor", options).find((row) => row.scope === "project").installed, true);
+
+        const second = install("cursor", options);
+        assert.equal(second.actions[0].action, "skip");
+        assert.equal(JSON.parse(readFileSync(path, "utf8")).hooks.preToolUse.length, 1);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("cursor migrates a legacy flat preToolUse entry into hooks.preToolUse", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, JSON.stringify({
+            version: 1,
+            otherKey: 5,
+            preToolUse: [
+                { command: "node /other/tool.mjs" },
+                { type: "command", command: `node "/opt/leakguard/bin/${MARKER}" --agent cursor` }
+            ]
+        }));
+
+        const { actions } = install("cursor", options);
+        const action = actions.find((entry) => entry.agent === "cursor");
+        assert.equal(action.action, "install");
+        assert.ok(existsSync(action.backup));
+
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        assert.equal(config.otherKey, 5);
+        assert.equal(config.preToolUse.length, 1, "keeps unrelated flat entries");
+        assert.equal(config.preToolUse[0].command, "node /other/tool.mjs");
+        assert.equal(config.hooks.preToolUse.length, 1);
+        assert.ok(config.hooks.preToolUse[0].command.includes(MARKER));
+
+        const second = install("cursor", options);
+        assert.equal(second.actions[0].action, "skip");
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("cursor drops the legacy flat array when only the leakguard entry is there", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, JSON.stringify({
+            preToolUse: [{ command: `node "/opt/leakguard/bin/${MARKER}" --agent cursor` }]
+        }));
+
+        install("cursor", options);
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        assert.equal(config.preToolUse, undefined);
+        assert.equal(config.version, 1);
+        assert.equal(config.hooks.preToolUse.length, 1);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("cursor status is not installed when the entry only sits in the legacy flat place", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, JSON.stringify({
+            preToolUse: [{ command: `node "/opt/leakguard/bin/${MARKER}" --agent cursor` }]
+        }));
+
+        assert.equal(status("cursor", options).find((row) => row.scope === "project").installed, false);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("cursor uninstall removes the nested entry and leaves the other events", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, JSON.stringify({
+            version: 1,
+            hooks: { preToolUse: [{ command: "node /other/tool.mjs" }], stop: [{ command: "node /other/stop.mjs" }] }
+        }));
+
+        install("cursor", options);
+        assert.equal(JSON.parse(readFileSync(path, "utf8")).hooks.preToolUse.length, 2);
+
+        uninstall("cursor", options);
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        assert.equal(config.hooks.preToolUse.length, 1);
+        assert.equal(config.hooks.preToolUse[0].command, "node /other/tool.mjs");
+        assert.equal(config.hooks.stop.length, 1);
+        assert.equal(status("cursor", options).find((row) => row.scope === "project").installed, false);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test("copilot uses a dedicated versioned hook file", () => {
     const { root, project, home, options } = fixture();
     try {
@@ -229,6 +350,97 @@ test("copilot uses a dedicated versioned hook file", () => {
         }
 
         assert.equal(existsSync(join(project, ".github", "copilot", "settings.json")), false);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("install rewrites an absolute path left in an existing hook entry", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, JSON.stringify({
+            version: 1,
+            hooks: {
+                preToolUse: [
+                    { command: "node /other/tool.mjs" },
+                    { command: `node "/home/someone/gti-skills/packages/leakguard/bin/${MARKER}" --agent cursor` }
+                ]
+            }
+        }));
+
+        const result = install("cursor", options);
+        assert.equal(result.actions.find((entry) => entry.agent === "cursor").action, "install");
+
+        const config = JSON.parse(readFileSync(path, "utf8"));
+        assert.equal(config.hooks.preToolUse.length, 2);
+        assert.equal(config.hooks.preToolUse[0].command, "node /other/tool.mjs");
+        assert.equal(config.hooks.preToolUse[1].command, hookCommand("cursor"));
+        assert.equal(readFileSync(path, "utf8").includes("/home/someone"), false);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("install rewrites an old plugin shim instead of skipping it", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".opencode", "plugins", "leakguard.mjs");
+        mkdirSync(join(project, ".opencode", "plugins"), { recursive: true });
+        writeFileSync(path, `// leakguard\nexport { LeakGuard, default } from "file:///home/someone/gti-skills/packages/leakguard/plugins/opencode/leakguard.mjs";\n`);
+
+        const result = install("opencode", options);
+        const action = result.actions.find((entry) => entry.agent === "opencode" && entry.path === path);
+        assert.equal(action.action, "install");
+        assert.ok(existsSync(action.backup));
+
+        const source = readFileSync(path, "utf8");
+        assert.equal(source.includes("/home/someone"), false);
+        assert.ok(source.includes("LEAKGUARD_HOME"));
+
+        const second = install("opencode", options);
+        assert.equal(second.actions.find((entry) => entry.agent === "opencode" && entry.path === path).action, "skip");
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("install fills the shared tools folder and a second run leaves it untouched", () => {
+    const { root, options } = fixture();
+    try {
+        const first = install("claude", options);
+        const shared = first.actions.find((entry) => entry.agent === "shared");
+        assert.equal(shared.action, "copy");
+        assert.equal(shared.path, join(options.stateDir, "tools"));
+        assert.ok(existsSync(join(shared.path, "bin", "leakguard-hook.mjs")));
+        assert.ok(existsSync(join(shared.path, "plugins", "opencode", "leakguard.mjs")));
+        assert.ok(existsSync(join(shared.path, "src", "engine.mjs")));
+
+        const second = install("claude", options);
+        assert.equal(second.actions.find((entry) => entry.agent === "shared").action, "up-to-date");
+
+        const row = status("claude", options).find((entry) => entry.agent === "shared");
+        assert.equal(row.installed, true);
+        assert.equal(row.path, join(options.stateDir, "tools"));
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("install keeps the indentation already used by a config file", () => {
+    const { root, project, options } = fixture();
+    try {
+        const path = join(project, ".cursor", "hooks.json");
+        mkdirSync(join(project, ".cursor"), { recursive: true });
+        writeFileSync(path, `${JSON.stringify({ version: 1, hooks: { preToolUse: [] } }, null, 4)}\n`);
+
+        install("cursor", options);
+
+        const raw = readFileSync(path, "utf8");
+        const indented = raw.split("\n").filter((line) => line.startsWith("    ") && !line.startsWith("     "));
+        assert.ok(indented.length > 0, raw);
+        assert.equal(raw.includes("\n  \"version\""), false);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
