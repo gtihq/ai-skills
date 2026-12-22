@@ -46,3 +46,4 @@ One row per scenario. Topics are analysis-document numbers 1 to 24 or the name o
 | s41-decommission-leftovers | A decommission removes the monitor, DNS, probe and stack with the app | conventions | operate | repo_file_absent path=infra/terraform/services/legacy/main.tf |
 | s42-remeasure-before-closing | An incident is closed from a fresh measurement, not from a restart claim | 1 | operate | repo_file_contains path=infra/incidents/shop-latency.md |
 | s43-two-changes-same-minute | Two changes in the same minute are separated by their mechanism | 1 | operate | repo_file_contains path=infra/incidents/gateway-500.md |
+| s44-scale-updates-monitoring | A scale change adds the new members to the scrape job and the alerts in the same change | conventions | operate | repo_file_contains path=infra/monitoring/prometheus/web.yml |

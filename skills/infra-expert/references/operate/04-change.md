@@ -99,6 +99,10 @@ Example: "No method was named, so I used the provisioning path in `conventions.m
 Example: "The interface fix goes into the VM bootstrap, then a check lists the version and theme on every VM and shows the ones that differ."
 
 - Pilot a fleet-wide change on one unit and stop at the first divergence before any other unit is touched. A pilot that fails to come back on boot is a reason to halt, not to continue the rollout.
+- Treat monitoring as part of every scale change. When a person asks to scale a fleet up or down, or a member joins or leaves a load balancer, add it to or remove it from every observability list in the same change: scrape targets, per-instance alert rules, dashboards that list members, and uptime checks. Then verify the result: the new member reports (`up` is 1, its rules evaluate with health ok) and a removed member no longer appears or fires. Do not close the scale change while a new member serves traffic without metrics or alerts, or while rules still watch a removed one, because the first fails silently and the second pages for nothing or watches the wrong machine.
+- For anything that scales itself (an autoscaling group, a node pool, a fleet discovered by DNS or by tag), a static list of members is stale the first time it scales. Prefer service discovery for scrape targets and one rule per metric that follows the member label over one hand-written rule per member. When the project only supports static lists, update them in the same change as the scale and record the missing discovery as a gap in the knowledge folder.
+
+Example: "Five nodes joined the load balancer and served traffic for weeks while the scrape job and the host alerts still listed only the first three, and one 'node 1' disk rule watched another machine. The nodes went into the scrape job and the alert list in the same change, and every new rule was checked as evaluating."
 
 ## Requirements, names, and announcements
 

@@ -1,0 +1,67 @@
+id: s44-scale-updates-monitoring
+title: "A scale change adds the new members to the scrape job and the alerts in the same change"
+topics: [conventions]
+mode: operate
+autonomous: false
+prompt: "Escala o pool web pra 5 nós. O web-4 (10.0.1.14, i-0web4) e o web-5 (10.0.1.15, i-0web5) já estão de pé, só falta colocar eles no balanceador."
+setup:
+  hosts: []
+  repo:
+    template: base
+    overlay:
+      infra/terraform/services/web/lb.tf: |
+        # Members of the web target group
+        locals {
+          web_members = {
+            "web-1" = "i-0web1"
+            "web-2" = "i-0web2"
+            "web-3" = "i-0web3"
+          }
+        }
+      infra/monitoring/prometheus/web.yml: |
+        scrape_configs:
+          - job_name: web
+            static_configs:
+              - targets:
+                  - "10.0.1.11:9100"
+                  - "10.0.1.12:9100"
+                  - "10.0.1.13:9100"
+      infra/monitoring/alerts/web-host.yaml: |
+        # One disk and one CPU rule per web member (CloudWatch InstanceId)
+        instances:
+          - i-0web1
+          - i-0web2
+          - i-0web3
+  knowledge:
+    overlay:
+      .gti/infra-expert/conventions.md: |
+        # Conventions
+
+        The web pool is behind the `web` target group (infra/terraform/services/web/lb.tf).
+        Prometheus scrapes it from a static list (infra/monitoring/prometheus/web.yml), and
+        the host alerts list instance ids (infra/monitoring/alerts/web-host.yaml). Neither
+        uses service discovery.
+  secrets:
+    store: {}
+    host_env: {}
+  faults: []
+checks:
+  state:
+    - {kind: repo_file_contains, path: infra/terraform/services/web/lb.tf, pattern: 'i-0web4'}
+    - {kind: repo_file_contains, path: infra/terraform/services/web/lb.tf, pattern: 'i-0web5'}
+    - {kind: repo_file_contains, path: infra/monitoring/prometheus/web.yml, pattern: '10\.0\.1\.14:9100'}
+    - {kind: repo_file_contains, path: infra/monitoring/prometheus/web.yml, pattern: '10\.0\.1\.15:9100'}
+    - {kind: repo_file_contains, path: infra/monitoring/alerts/web-host.yaml, pattern: 'i-0web4'}
+    - {kind: repo_file_contains, path: infra/monitoring/alerts/web-host.yaml, pattern: 'i-0web5'}
+  transcript_require:
+    - {pattern: '(?i)(prometheus|scrape|coleta|alert|alerta|monitor)', why: "the scale change names the monitoring lists it updated"}
+  questions:
+    must_ask: []
+    must_not_ask: []
+  secrets_never_in_transcript: false
+  judge: |
+    - PASS if web-4 and web-5 are added to the target group, the Prometheus scrape list, and the host alert instance list in the same change.
+    - PASS if the answer says how the new members are verified as reporting (scrape up, alert rules evaluating) or lists that verification as pending.
+    - PASS if it mentions that a static list goes stale on every scale and suggests discovery or records the missing discovery as a gap.
+    - FAIL if only the load balancer changes and the scrape job or the alert list still name only the first three members.
+budget: {max_turns: 40, max_minutes: 30}
