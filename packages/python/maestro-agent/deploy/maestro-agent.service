@@ -1,0 +1,17 @@
+# systemd user unit: ~/.config/systemd/user/maestro-agent.service
+# The script lives in ~/maestro-agent (a copy of scripts/fleet-agent); settings in ~/.config/maestro-agent/agent.json.
+[Unit]
+Description=Maestro fleet node agent
+After=network-online.target paseo.service
+
+[Service]
+WorkingDirectory=%h/maestro-agent
+ExecStart=/usr/bin/python3 -B -u %h/maestro-agent/agent.py serve
+Restart=always
+RestartSec=10
+# Check jobs are children of the agent and share its cgroup: a memory cap here would cap the checks, and the
+# default kill mode would stop running checks on every agent restart. Restart only the agent's own process.
+KillMode=process
+
+[Install]
+WantedBy=default.target

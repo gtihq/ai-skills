@@ -1,0 +1,21 @@
+# One conductor per project. Copy this file next to the infrastructure configuration and set PROJECT.
+# Only one conductor may run for a project: stop any other copy before `docker compose up -d`.
+services:
+  fleet:
+    image: ${FLEET_IMAGE:-ghcr.io/gtihq/maestro-fleet:latest}
+    command: ["${PROJECT:?set PROJECT}", "run"]
+    restart: unless-stopped
+    # Same cap as the native unit (deploy/conductor.service)
+    mem_limit: 3500m
+    user: "${FLEET_UID:-1000}:${FLEET_GID:-1000}"
+    volumes:
+      # Project folders from the infrastructure repository (project.json, prs.txt, tasks.py, rules.md, review.md, verify.sh)
+      - ${FLEET_CONFIG:?set FLEET_CONFIG}:/config/projects:ro
+      # A clone of the project, used to read the task list and to land branches
+      - ${FLEET_REPO_DIR:?set FLEET_REPO_DIR}:/repo
+      # State and reports survive restarts, so the conductor continues where it stopped
+      - fleet-state:/state
+      # The coordinator machine's SSH folder: keys and host aliases for the agents' hosts. Never baked into the image
+      - ${FLEET_SSH:-~/.ssh}:/home/fleet/.ssh:ro
+volumes:
+  fleet-state:

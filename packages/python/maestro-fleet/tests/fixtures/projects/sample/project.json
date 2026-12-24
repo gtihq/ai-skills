@@ -1,0 +1,33 @@
+{
+    "base": "main",
+    "publish": "tag",
+    "trailer": "",
+    "council": [
+        "bifrost/gwcrow/glm-5.3-flash:free",
+        "bifrost/gwth/deepseek-v4.1-flash:free",
+        "opencode/nemotron-3.5-lightning-free"
+    ],
+    "votes": {
+        "approve": 2,
+        "reject": 2
+    },
+    "quotas": {
+        "tokenharbor": [
+            "bifrost/gwth/"
+        ]
+    },
+    "hosts": {
+        "worker-1": {
+            "ssh": "worker-1",
+            "dir": "/srv/sample/repo",
+            "agents": 1,
+            "min_free_mb": 1500,
+            "lanes": [
+                {
+                    "model": "bifrost/gwcrow/glm-5.3-flash:free",
+                    "agents": 1
+                }
+            ]
+        }
+    }
+}

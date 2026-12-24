@@ -13,6 +13,14 @@
         {
             "from": "packages/python/agent-runner/scripts",
             "to": "scripts"
+        },
+        {
+            "from": "packages/python/maestro-fleet/scripts",
+            "to": "scripts"
+        },
+        {
+            "from": "packages/python/maestro-agent/scripts",
+            "to": "scripts"
         }
     ],
     "harnessNotes": {

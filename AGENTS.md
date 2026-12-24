@@ -33,7 +33,9 @@ gti-skills/
 │   ├── maestro-central/    # Node: real-time dashboard for Maestro runs, synced into the Maestro skill
 │   └── python/
 │       ├── shared/         # Python scripts shared by several skills
-│       └── agent-runner/   # Python: starts and resumes external coding agents, shared by Skill Distill and Maestro
+│       ├── agent-runner/   # Python: starts and resumes external coding agents, shared by Skill Distill and Maestro
+│       ├── maestro-fleet/  # Python: the fleet conductor and its Docker image, synced into the Maestro skill
+│       └── maestro-agent/  # Python: the fleet node service, synced into the Maestro skill
 ├── AGENTS.md
 └── README.md
 ```
@@ -155,6 +157,7 @@ Never edit these by hand; change the source and rebuild:
 - `scripts/lintapple` and `references/lintapple` inside Frontend Design Review and Unslop Interface (source: `packages/lintapple/agent`)
 - `scripts/central` inside Maestro (source: `packages/maestro-central/central`)
 - `scripts/agent` inside Skill Distill and Maestro (source: `packages/python/agent-runner/scripts`)
+- `scripts/fleet` and `scripts/fleet-agent` inside Maestro (source: `packages/python/maestro-fleet/scripts` and `packages/python/maestro-agent/scripts`)
 - `references/harnesses/install-locations.md` (source: the registry)
 
 Tests:

@@ -56,6 +56,7 @@ In this skill:
 - A stalled worker gets one status prompt in the same chat, then a reassignment. No polling loops and no unchanged retries.
 - Team mode is not a question. Turn it on only when its gate holds, record why, and never for everyday work; see [Team mode](#team-mode).
 - Teacher and student mode never starts on its own. Run it only when the request names it; otherwise run a normal run. When it was asked for, take the recommended design, iterate to the stop rule, and leave delivering the lesson outside the ledger as pending unless the request named the place.
+- Fleet mode never starts on its own. Run it only when the request names it; otherwise run a normal run on this machine. When it was asked for, pick the machine roles by the recommended rules, write the project folder, and list installing the conductor and node services, pulling the image, giving a machine credentials, and pushing as pending unless the request allowed them.
 - Pull requests, issues, and pushes need the permission the request or the saved `forge` setting gave. Without it, prepare the title and body and list them as pending. The review panel still runs on the local diff, and nothing is posted.
 - The central is not opened. Do not start it or open a browser; the ledger is still written, so the user can run `/maestro central` later.
 - When the budget runs out, stop spawning, finish the current review, and write the report with what is left.
@@ -95,6 +96,7 @@ The request text selects the command. `/maestro` is the same as `maestro run`.
 | `/maestro providers` | List discovered providers, models, capabilities, limits, health, and cooldowns |
 | `/maestro central` | Start or reuse the real-time central and give the user its URL; see [Central](#central) |
 | `/maestro teach <goal>` | Teacher and student mode: a teacher writes a lesson, students run it, the lesson is revised until they master it; see [Teacher and student mode](#teacher-and-student-mode) |
+| `/maestro fleet <goal>` | Fleet mode, only on request: a coordinator service on an always-on machine runs the queue with Paseo agents on other machines, and the chat sets it up, watches, and reports; see [Fleet mode](#fleet-mode) |
 | `/maestro orchestrators` | List the detected orchestration MCP servers, their role, tools, and status; add `--refresh` to sweep again |
 
 ## Workflow
@@ -160,6 +162,18 @@ node <skill-dir>/scripts/central/bin/central.mjs start --open --json
 ## Cluster
 
 Paseo connected hosts and OpenCode servers let one run use workers on other machines. At intake, record each reachable machine in `~/.gti/maestro/hosts.json`, put its id in every worker record's `host`, and route by machine like by model: skip offline machines and machines that cannot launch the chosen provider. Remote Paseo agents need `daemon.remoteAccess` on both daemons. See [Other machines](references/harness/adapters.md#other-machines).
+
+## Fleet mode
+
+The default does not change: Maestro and its coordination run in the chat, on the user's machine, even when workers use other machines. Fleet mode is an option for a queue that must keep moving with the user's computer off. A coordinator service runs on its own always-on machine, Paseo agents write the code on worker machines with a cap per machine, the full checks run on a checks machine, and the chat only sets it up, watches the coordinator's ledger, and reports.
+
+Run it only when the user asks for it by name ("fleet mode", "modo frota", `/maestro fleet`). Never choose it yourself; when it would help, say so in one line and run a normal run.
+
+- **Two parts, like k3s:** `maestro-fleet`, the conductor, ships in `scripts/fleet/` and as the Docker image `ghcr.io/gtihq/maestro-fleet`; `maestro-agent`, the node service, ships in `scripts/fleet-agent/` and runs natively on each worker machine, because it must reach Paseo and the machine's tools. The infrastructure repository keeps only configuration: project folders, machine settings, and secret locations.
+- **Roles:** the coordinator never sits on a machine that drops or sleeps; one coordinator per project; checks go where there is disk.
+- **Shared machines:** heavy commands take turns with `flock -w 90`, agents lint only what they changed, and nothing touches another project's processes.
+
+Read [references/modes/fleet.md](references/modes/fleet.md) before the first step: the roles, the steps, the gated actions, and the rules for shared machines.
 
 ## Team mode
 
@@ -321,6 +335,7 @@ The rubric is in [references/quality/review-rubric.md](references/quality/review
 - **Teacher and student mode only on request.** The user names it; Maestro never starts it. The lesson never contains the expected answer.
 - **Forge actions are off by default.** A branch push, pull request, issue, or review comment needs the user's permission for that repository; merging is never a worker's or Maestro's to do.
 - **Reviewers stay independent.** Panel reviewers never share a channel, a writable surface, or each other's output; Maestro alone carries a disputed point between them.
+- **Fleet mode only on request.** The default stays on this machine. Fleet mode runs the bundled `maestro-fleet` and `maestro-agent`, never a private copy of them, and never two conductors for one project.
 - **Team mode is for long, hard runs only.** Mailboxes cost tokens and attention. Everyday work keeps the default: workers report to Maestro and never talk to each other.
 
 ## Done when
@@ -345,6 +360,7 @@ The rubric is in [references/quality/review-rubric.md](references/quality/review
 | `references/harness/github.md` | Pull request, issue, and branch permissions, tools per forge, and worker rules |
 | `references/modes/review-panel.md` | Review panel: size, independence, reviewer contract, consensus, and mediated debate |
 | `references/modes/teacher-student.md` | Teacher and student mode: roles, designs, the loop, mastery, efficiency fixes, and the lesson ledger |
+| `references/modes/fleet.md` | Fleet mode: machine roles, the steps, gated actions, rules for shared machines, and lessons |
 | `scripts/team/mailbox.py` | Writes the team folder: messages, board posts, claims, and status |
 | `references/routing/` | Persistent preferences, provider catalog, and the router |
 | `references/quality/review-rubric.md` | The six review gates and verdicts |

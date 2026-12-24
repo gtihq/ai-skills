@@ -444,7 +444,9 @@ ai-skills/
 │   ├── maestro-central/       # Real-time dashboard for Maestro runs
 │   └── python/
 │       ├── shared/            # Scripts shared by the video skills
-│       └── agent-runner/      # Starts and resumes external coding agents for Skill Distill and Maestro
+│       ├── agent-runner/      # Starts and resumes external coding agents for Skill Distill and Maestro
+│       ├── maestro-fleet/     # Fleet conductor and its Docker image for Maestro's fleet mode
+│       └── maestro-agent/     # Fleet node service that runs on each worker machine
 └── .github/workflows/         # CI: validation and tests
 ```
 
@@ -493,6 +495,8 @@ Report vulnerabilities privately through [GitHub Security Advisories](https://gi
 | [packages/cli/README.md](packages/cli/README.md) | The `list`, `validate`, `build`, `check`, and `install` commands |
 | [packages/python/shared/README.md](packages/python/shared/README.md) | Scripts shared by the video skills |
 | [packages/python/agent-runner/README.md](packages/python/agent-runner/README.md) | Starting, resuming, and recording external coding agents in any harness |
+| [packages/python/maestro-fleet/README.md](packages/python/maestro-fleet/README.md) | Maestro fleet: the conductor, its project folder format, and the Docker image |
+| [packages/python/maestro-agent/README.md](packages/python/maestro-agent/README.md) | Maestro agent: the node service, its API, settings, and the lint guard |
 | [skills/infra-expert/tests/ai-assisted-sre/README.md](skills/infra-expert/tests/ai-assisted-sre/README.md) | Infra Expert scenario runner: sandbox and checks that test the skill with a real agent |
 | [gtihq/ai-mcps](https://github.com/gtihq/ai-mcps) | The MCP servers (KaBuM!, Mercado Livre, Shopee, Twitter, Zoom), kept in their own repository |
 | [packages/artdirector/README.md](packages/artdirector/README.md) | Art Director engine source and scripts |

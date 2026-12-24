@@ -96,6 +96,7 @@ The skill also remembers how the user likes to work. It stores an orchestrator p
 - **Nested orchestrators stay reviewable:** another orchestrator is a worker to Maestro, with per-task evidence and child chat ids required.
 - **Team mode for long, hard runs:** for a very long debug, an application rebuild, or a large migration, workers get mailboxes, a shared findings board, and task locks so they can trade findings and claim work; it stays off for everyday tasks.
 - **Teacher and student mode:** on request only, a teacher worker writes a lesson, students run it in fresh chats with the same task and different instructions or different tasks and the same instructions, and the lesson is revised until they master it, both right and without overthinking or overlong output.
+- **Fleet mode:** on request only, a small k3s for coding agents: the `maestro-fleet` conductor on an always-on machine runs the queue, and the `maestro-agent` node service on each worker machine drives Paseo, runs detached checks, and guards memory, so work keeps moving with the user's computer off. The default stays on the user's machine.
 - **Pull requests and issues on permission:** with the user's permission, workers push `maestro/<run>/<task>` branches and open draft pull requests and issues on GitHub, Forgejo, Gitea, or GitLab. Every permission is off by default and none is learned by repetition.
 - **Review panels with consensus:** 1 to 5 independent reviewers, sized by the change and its risk, review the same pull request without seeing each other. Maestro matches their findings, settles disputes with a mediated debate, and decides on evidence, not votes.
 - **Simple and complex runs:** one worker for small work, waves with dependencies and review gates for larger work.
@@ -581,6 +582,21 @@ Reviews a pull request with an independent panel and Maestro's consensus. Proced
 | `<url or number>` | Required | The pull request; a number uses the current repository |
 | `--reviewers` | Sized by the change: 1 up to 50 lines, 2 up to 300, 3 up to 1,000, 4 up to 3,000, 5 above; plus 1 for risk | Panel size, within 1 to 5 |
 | `--post` | Off | Post the consolidated review; needs the `reviewComments` permission |
+
+### /maestro fleet
+
+```text
+/maestro fleet <goal>
+```
+
+Runs fleet mode. It only runs when the user asks for it; every other run stays on the user's machine. It uses the bundled conductor (`maestro-fleet`, also a Docker image) on an always-on coordinator and the native node service (`maestro-agent`) on each worker machine; the user's infrastructure keeps only the project folders and machine settings. The roles, steps, and shared-machine rules are in [references/modes/fleet.md](references/modes/fleet.md).
+
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `<goal>` | Required | The queue or plan the coordinator should run |
+| Machines | The reachable Paseo hosts and SSH aliases the user named | Worker, checks, and coordinator candidates |
+| Coordinator | An always-on machine that is not a worker | Where the conductor service runs; never a machine that drops or sleeps |
+| Agents per machine | From free memory | Cap per worker machine, with a memory floor |
 
 ### /maestro teach
 

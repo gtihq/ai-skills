@@ -1,0 +1,20 @@
+{
+    "listen": "100.64.0.10:7810",
+    "token_file": "~/.config/maestro-agent/token",
+    "state_dir": "~/.local/state/maestro-agent",
+    "paseo_home": null,
+    "lock": "/tmp/gti-heavy.lock",
+    "work_roots": [
+        "~/.paseo/worktrees"
+    ],
+    "disks": [
+        "/",
+        "/data"
+    ],
+    "guard": {
+        "interval": 60,
+        "worktree_regex": "/(fuzzly|covil)-[a-z0-9-]+/",
+        "min_free_mb": 1500,
+        "whole_package_lint": false
+    }
+}

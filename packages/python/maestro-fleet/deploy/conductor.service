@@ -1,0 +1,19 @@
+# Native install without Docker. systemd user unit: ~/.config/systemd/user/maestro-fleet@<project>.service
+# The scripts live in ~/maestro-fleet (a copy of scripts/fleet); %i.env sets FLEET_PROJECTS, FLEET_REPO and PATH.
+[Unit]
+Description=Maestro fleet conductor for %i
+After=network-online.target paseo.service
+
+[Service]
+WorkingDirectory=%h/maestro-fleet
+EnvironmentFile=%h/.config/maestro-fleet/%i.env
+ExecStart=/usr/bin/python3 -B -u %h/maestro-fleet/fleet.py %i run
+Restart=on-failure
+RestartSec=60
+Nice=5
+# Reviewers and checks run inside this unit, on a host without swap that also serves the LLM gateway
+MemoryHigh=3000M
+MemoryMax=3500M
+
+[Install]
+WantedBy=default.target
