@@ -166,6 +166,7 @@ Tests:
 |---------|--------|
 | `npm test` | CLI tests and every Python test |
 | `cd packages/artdirector && npm test` | Art Director engine |
+| `cd packages/gigabrain && npm test` | Gigabrain rule, command hook, and installer |
 | `cd packages/leakguard && npm test` | Leakguard engine, detectors, adapters, installer, redaction, and history scanner |
 | `cd packages/maestro-central && npm test` | Maestro central: ledger snapshot, token and Host checks, static paths, and live updates over the event stream (also run by `npm test`) |
 | `cd skills/infra-expert/tests/ai-assisted-sre && python -m pytest -q` | Infra Expert scenario runner: check evaluators, runner, remote commands, sandbox fakes, and isolation rules; needs `pip install -r requirements.txt` and Linux |
@@ -212,6 +213,7 @@ Current skills:
 | `video-editor` | Video Editor |
 | `fast-ci` | Fast CI |
 | `leak-guard` | Leak Guard |
+| `gigabrain` | Gigabrain |
 | `skill-distill` | Skill Distill |
 | `disk-cleanup` | Disk Cleanup |
 | `maestro-council` | Maestro Council |

@@ -1,0 +1,23 @@
+{
+    "id": "gigabrain",
+    "displayName": "Gigabrain",
+    "packs": [
+        "research",
+        "coding"
+    ],
+    "package": "packages/gigabrain",
+    "rootPointer": "scripts/gigabrain.root",
+    "harnessNotes": {
+        "*": "This skill drives packages/gigabrain. Read scripts/gigabrain.root for the absolute package path; if you copied the skill folder by hand without the install command, locate packages/gigabrain in the gti-skills repository and use its bin/gigabrain.mjs.",
+        "cursor": "Unsupported: the package has no Cursor adapter. Do not attempt to install the guard here.",
+        "claude": "Install with --agent claude. A project install writes .claude/settings.local.json, which stays out of git.",
+        "codex": "Unsupported: the package has no Codex adapter. Do not attempt to install the guard here.",
+        "antigravity": "Unsupported: the package has no Antigravity adapter. Gemini CLI is a different agent and is installed with --agent gemini.",
+        "copilot": "Unsupported: the package has no Copilot adapter. Do not attempt to install the guard here.",
+        "kiro": "Unsupported: the package has no Kiro adapter. Do not attempt to install the guard here.",
+        "opencode": "Install with --agent opencode. An MCP search server needs codemode false, otherwise the plugin never sees the call.",
+        "kilo": "Install with --agent kilo. The plugin refused a search in a smoke test and was not measured.",
+        "cline": "Install with --agent cline. The plugin refused a search in a smoke test and was not measured.",
+        "muse": "Unsupported: the package has no Muse adapter. Do not attempt to install the guard here."
+    }
+}

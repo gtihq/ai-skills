@@ -6,7 +6,7 @@
 
 **Drop-in skills that teach coding agents real workflows: design graphics from HTML, turn tutorials into skills, and turn videos into documentation. Written once, installed into Cursor, Claude Code, Antigravity, OpenCode, Cline, Kilo, Kiro, Codex, Copilot, and Muse Code.**
 
-[![Skills](https://img.shields.io/badge/skills-30-blue.svg)](#skill-catalog)
+[![Skills](https://img.shields.io/badge/skills-31-blue.svg)](#skill-catalog)
 [![Format](https://img.shields.io/badge/format-Agent%20Skills-green.svg)](#skill-anatomy)
 [![Agents](https://img.shields.io/badge/agents-10%20supported-8A63D2.svg)](#supported-agents)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
@@ -71,6 +71,7 @@ GTI AI Skills is the collection the [Gio Technology Investments (GTI)](https://g
 | **Better Tests** | coding | Makes agents write tests that catch bugs: real dependencies over mocks, public API assertions, a failing test before every fix, mandatory Stryker and fast-check for JS and TS (installed outside the project), and safe pruning of brittle suites. | Node 18+ and npm for JS and TS projects | [README](skills/better-tests/README.md) |
 | **Web Performance Audit** | coding | Audits page load with the Chrome DevTools MCP server: a throttled trace, Core Web Vitals insights, network, accessibility snapshot, and codebase checks, with fixes ranked by measured savings. | Node LTS, Chrome, chrome-devtools-mcp | [README](skills/web-performance-audit/README.md) |
 | **Fast CI** | coding, infra | Makes CI as fast as possible without letting it lie: audits the last 150 runs on any CI (GitHub Actions, Forgejo, Gitea, Woodpecker, GitLab, Jenkins, Kubernetes and K3s runners, or manual scripts) split into waiting, setup, and running, then lands small measured changes (warm runners, baked images, seeded caches, fast tools, time-balanced shards, proven test selection, hooks, budgets) until PRs get results in under a minute while the full suite still gates main, and checks rollback scripts, rollback jobs, and migrations with timed rollback drills. | Python 3.8+ | [README](skills/fast-ci/README.md) |
+| **Gigabrain** | research, coding | Installs, checks, and removes a local guard that refuses a web search carrying a number the user never said and no tool returned. | Node 18+ | [README](skills/gigabrain/README.md) |
 | **Leak Guard** | coding, infra | Installs, checks, tunes, and removes a local pre-tool guard that blocks secret exfiltration across coding agents, then scans transcripts, shell history, git history, guard events, and hidden instructions for leaks that already happened, with a redacted report and a rotation checklist. | Node 18+ | [README](skills/leak-guard/README.md) |
 | **SEO Growth** | coding, research | Runs agency-style SEO inside the codebase: a live technical check (robots.txt, sitemap, soft 404s, redirects, canonicals, schema, and what Googlebot and AI crawlers actually receive), on-page fixes, Search Console mining for long questions, page-2 queries, and low CTR, buyer pages (comparison, alternatives, FAQ, clusters), and AI search visibility. | Python 3.8+ | [README](skills/seo-growth/README.md) |
 | **Security Audit** | coding | Defensive, source-first security review in three modes (guidance, diff review, full audit) that maps trust boundaries into a coverage ledger, hunts with isolated agents, has fresh agents try to disprove every candidate, and writes validated findings, reports, and SARIF. Adapted from Cloudflare's skill. | Node 18+, Git; a sandbox to run target code | [README](skills/security-audit/README.md) |
@@ -89,10 +90,10 @@ Skills are grouped into packs so you can install a whole area at once. A skill c
 
 | Pack | Purpose | Skills |
 |------|---------|--------|
-| `coding` | Writing, testing, reviewing, and auditing code | Better Tests, Disk Cleanup, Fast CI, Frontend Design Review, Gestures, GTI, Improve Codebase Architecture, Infra Expert, Leak Guard, LLM Fine Tuning, Maestro, Maestro Council, Maestro Plan, Maestro Review, Maestro Simple, Maestro Teach, Maestro Team, Security Audit, SEO Growth, Skill Distill, Unslop Interface, Untangle Codebase, Video to Skill, Web Performance Audit, Weight Space Programming |
+| `coding` | Writing, testing, reviewing, and auditing code | Better Tests, Disk Cleanup, Fast CI, Frontend Design Review, Gestures, Gigabrain, GTI, Improve Codebase Architecture, Infra Expert, Leak Guard, LLM Fine Tuning, Maestro, Maestro Council, Maestro Plan, Maestro Review, Maestro Simple, Maestro Teach, Maestro Team, Security Audit, SEO Growth, Skill Distill, Unslop Interface, Untangle Codebase, Video to Skill, Web Performance Audit, Weight Space Programming |
 | `infra` | Infrastructure as code, cloud accounts, and observability as code | Fast CI, Infra Expert, Leak Guard |
 | `design` | Interface design, design reviews, and UX | Frontend Design Review, Gestures, Unslop Interface, UX Psychology Review |
-| `research` | Finding, collecting, and summarizing information from the web, video, and social media | LLM Fine Tuning, SEO Growth, Video to Markdown, Weight Space Programming, X Research |
+| `research` | Finding, collecting, and summarizing information from the web, video, and social media | Gigabrain, LLM Fine Tuning, SEO Growth, Video to Markdown, Weight Space Programming, X Research |
 | `social` | Social media research, monitoring, and content | Video Editor, X Research |
 | `art` | Graphic design, illustration, and visual artwork | Art Director, Video Editor |
 | `personal` | Personal productivity, notes, and everyday tasks | Disk Cleanup, GTI, Maestro, Maestro Council, Maestro Plan, Maestro Review, Maestro Simple, Maestro Teach, Maestro Team |
@@ -261,6 +262,7 @@ Notes:
 | Security Audit | 18+ | No | No | Optional: Cloudflare Radar Zero Wire page; target code runs only in a sandbox with no network |
 | Web Performance Audit | LTS (MCP server) | No | No | Target site; npm; PageSpeed Insights API for field data |
 | Fast CI | No | 3.8+ | No | The CI server API, `gh`, or `kubectl` for the audit |
+| Gigabrain | 18+ | No | No | None; the guard is local |
 | Leak Guard | 18+ | No | No | None; the guard and the history scanner are local and read only |
 | SEO Growth | No | 3.8+ | No | Target site for the live check |
 | X Research | No | 3.10+ (MCP server) | No | x.com; FxTwitter API; web search for the fallback |
@@ -414,6 +416,7 @@ ai-skills/
 │   ├── gti/
 │   ├── improve-codebase-architecture/
 │   ├── infra-expert/
+│   ├── gigabrain/
 │   ├── leak-guard/
 │   ├── llm-fine-tuning/
 │   ├── maestro/
@@ -440,6 +443,7 @@ ai-skills/
 │   ├── artdirector/           # Engine behind the Art Director skill
 │   ├── videoeditor/           # Engine behind the Video Editor skill
 │   ├── lintapple/             # UI linter shared by Frontend Design Review and Unslop Interface
+│   ├── gigabrain/             # Search query guard, per-agent hooks and plugins
 │   ├── leakguard/             # Pre-tool guard engine, per-agent hooks, and leak history scanner
 │   ├── maestro-central/       # Real-time dashboard for Maestro runs
 │   └── python/
@@ -501,6 +505,7 @@ Report vulnerabilities privately through [GitHub Security Advisories](https://gi
 | [gtihq/ai-mcps](https://github.com/gtihq/ai-mcps) | The MCP servers (KaBuM!, Mercado Livre, Shopee, Twitter, Zoom), kept in their own repository |
 | [packages/artdirector/README.md](packages/artdirector/README.md) | Art Director engine source and scripts |
 | [packages/lintapple/README.md](packages/lintapple/README.md) | Vendored lintapple UI linter and the runner shared by the UI skills |
+| [packages/gigabrain/README.md](packages/gigabrain/README.md) | Gigabrain rule, adapters, installer, and measured results |
 | [packages/leakguard/README.md](packages/leakguard/README.md) | Leakguard engine, per-agent hooks, CLI flags, and the history scanner |
 | [packages/maestro-central/README.md](packages/maestro-central/README.md) | Maestro central: local real-time dashboard, its API, and the demo |
 | [packages/artdirector/ARCHITECTURE.md](packages/artdirector/ARCHITECTURE.md) | Art Director design decisions and limitations |
@@ -536,6 +541,7 @@ Report vulnerabilities privately through [GitHub Security Advisories](https://gi
 | [skills/skill-distill/README.md](skills/skill-distill/README.md) | Distilling a good session into a tested skill for an open-weight model |
 | [skills/infra-expert/README.md](skills/infra-expert/README.md) | Reviewing and untangling infrastructure code and AWS accounts |
 | [skills/disk-cleanup/README.md](skills/disk-cleanup/README.md) | Freeing disk space by level on Windows, Linux, and macOS without touching Google Drive |
+| [skills/gigabrain/README.md](skills/gigabrain/README.md) | Installing and removing the guard against invented numbers in searches |
 | [skills/leak-guard/README.md](skills/leak-guard/README.md) | Installing the pre-tool guard, scanning local history, and rotating exposed credentials |
 
 ## About GTI
@@ -577,6 +583,7 @@ No repository-wide license has been declared yet. Skills may carry their own lic
 | X Research | Not declared; the `twitter` MCP server in [gtihq/ai-mcps](https://github.com/gtihq/ai-mcps/tree/master/twitter-mcp) is MIT |
 | Video Editor | Not declared |
 | Disk Cleanup | Not declared |
+| Gigabrain | Not declared |
 | Leak Guard | Not declared |
 
 Until a root license is added, contact the maintainers before redistributing skills without a declared license.
