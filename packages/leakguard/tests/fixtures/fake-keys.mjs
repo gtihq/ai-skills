@@ -31,3 +31,6 @@ export const SLACK_BOT = ["xoxb", "123456789012", "123456789012", "abcdefghijklm
 export const SLACK_QWERTY = ["xoxb", "qwertyqwertyqwertyqwerty"].join("-");
 
 export const PRIVATE_KEY_HEADER = ["-----", "BEGIN ", "RSA ", "PRIVATE", " KEY-----"].join("");
+
+export const EXPERIENTIAL_LABS = ["xpl", "9c41e07a2b5d8f3361a0c7e4b92d5f18a6e03c7b"].join("_");
+export const PREFIXED_HEX = ["acme", "3f9a1c7e5b2d4f6081a3c5e7b9d1f2a4c6e8b0d2"].join("_");
