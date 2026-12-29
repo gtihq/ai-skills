@@ -53,7 +53,7 @@ It also solves the privacy problem of researching while logged in to X. Whenever
 - **Temporary-aware:** captures expiry timestamps and flags temporary keys for automatic deletion.
 - **Policy checks:** enforces the approved signup email, rejects Telegram-only flows, and drops promotional Discord links.
 - **Integration workflow:** Vault paths, Bifrost config, topology cards, docs, and alerts.
-- **Mandatory X cleanup:** clears Recent searches, x.com site data, browser history entries, and verifies the result.
+- **Mandatory X cleanup:** clears Recent searches, non-authentication x.com site data, browser history entries when accessible, and verifies the result. Never clears cookies or logs out the account.
 - **Structured report:** a ready-to-fill candidate table and pending action list.
 
 ## Requirements

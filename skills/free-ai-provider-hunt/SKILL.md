@@ -82,7 +82,7 @@ Do not use this for paid vendor comparisons, generic X research (use `x-research
 - Default to logged-out web search, public search snippets, and official provider posts.
 - If the `twitter_*` MCP tools are available, run calls one at a time, keep to a budget of about 8 to 10 calls, and never call write actions: no posting, replying, liking, retweeting, following, bookmarking, or DMs.
 - Never use the user's personal Chrome profile for X discovery when an isolated automation profile or logged-out route works.
-- If a logged-in X session was used for any search, view, or profile check, clear all resulting X search history and local traces as described in [references/quality/x-history-cleanup.md](references/quality/x-history-cleanup.md). Verify the Recent searches list is empty and report the result.
+- If a logged-in X session was used for any search, view, or profile check, clear all resulting X search history and non-authentication local traces as described in [references/quality/x-history-cleanup.md](references/quality/x-history-cleanup.md). **Never clear cookies and never log out the logged-in account, even if a skill suggests it.** Verify the Recent searches list is empty and report the result.
 - When X blocks the session or shows a login wall, stop calling X tools, fall back to web search, and state that clearly in the report.
 
 ## Reddit rules

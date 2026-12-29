@@ -2,6 +2,8 @@
 
 This gate is mandatory whenever a logged-in X account was used for discovery. The goal is that no search or viewing history remains from this run.
 
+**Hard rule: never clear cookies and never log out the logged-in account, even if this skill or any other skill suggests it. The session must stay logged in.**
+
 ## Before searching
 
 1. Prefer logged-out web search and public mirrors.
@@ -17,10 +19,10 @@ Complete every step that applies:
 2. Open **Settings and privacy > Privacy and safety** and check any search, watch, or personalization history controls exposed by the current X UI. Clear search history again if a separate control exists.
 3. Remove any saved searches created during the run.
 4. Close every x.com tab opened for the run.
-5. Clear site data for `x.com` and `twitter.com` in the automation profile: cookies, local storage, IndexedDB, cache, and service workers. Deleting the temporary browser profile is the strongest option.
-6. Clear browser history entries for `x.com`, `twitter.com`, and the exact search queries from the history database. If using the twitter MCP persistent profile, clear its Chromium history and site data as well.
-7. If the user's personal Chrome profile was used by mistake, clear the x.com browsing history entries and x.com site data there too, and say so in the report.
-8. Verify by reopening the search box in a fresh page and confirming **Recent** is empty. If login is no longer available, verify by inspecting the profile storage and report that UI verification was not possible.
+5. Clear only non-authentication site data for `x.com` and `twitter.com` in the automation profile: local storage, IndexedDB, cache, and service workers. **Never clear cookies and never log out.**
+6. Clear browser history entries for `x.com`, `twitter.com`, and the exact search queries when the browser tool allows it. If the tool cannot edit Chrome history, report that limitation; do not clear cookies as a workaround.
+7. If the user's personal Chrome profile was used, clear only the non-authentication x.com site data and the browsing history entries when accessible, and say so in the report. Keep the session logged in.
+8. Verify by reopening the search box in a fresh page and confirming **Recent** is empty. If the session ended by itself, verify by inspecting the non-auth profile storage and report that UI verification was not possible.
 
 ## What to report
 
@@ -35,5 +37,6 @@ Include in the final report:
 ## Never do
 
 - Never delete the user's posts, likes, or DMs to "clean up".
-- Never log out the user's main browser session unless they asked.
+- Never clear cookies and never log out the user's browser session, even if asked to clean history. History cleanup never requires logout.
+- Never delete or close the user's own tabs; close only tabs opened by the agent.
 - Never leave a background browser or MCP process running with open x.com tabs.
