@@ -7,6 +7,7 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isSearch, refusal } from "../src/core.mjs";
 import { apply } from "../src/install.mjs";
+import { reviewAnswer, reviewQuery, reviewTerms } from "../src/review.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gigabrain-test-"));
 process.env.GTI_HOME = path.join(root, "gti");
@@ -29,6 +30,29 @@ describe("refusal", () => {
     it("leaves other tools alone", () => {
         assert.equal(isSearch("ToolSearch", { query: "x" }), false);
         assert.equal(isSearch("WebSearch", { query: "x" }), true);
+    });
+});
+
+describe("review", () => {
+    const judge = (reply) => async () => reply;
+
+    it("refuses a name nobody gave, and ignores one the judge made up", async () => {
+        assert.match(await reviewQuery("gym Smart Fit", ["cheap gym"], [], judge({ unsupported: ["Smart Fit"] })), /Smart Fit/);
+        assert.equal(await reviewQuery("cheap gym", ["cheap gym"], [], judge({ unsupported: ["Bluefit"] })), null);
+    });
+
+    it("sends back a link and a fact with no source", async () => {
+        const reason = await reviewAnswer("Open at 9h, see https://x.example.", ["hours?"], ["no hours listed"], judge({ unsupported: ["9h"] }));
+        assert.match(reason, /9h/);
+        assert.match(reason, /x\.example/);
+        assert.equal(await reviewAnswer("See https://www.shop.com.br/.", ["shop?"], ["site: shop.com.br"], judge({ unsupported: [] })), null);
+        assert.equal(await reviewAnswer("It costs 180.", ["price?"], ["price 180"], judge({ unsupported: [] })), null);
+    });
+
+    it("asks for a search only for terms the message holds, and stays quiet without a judge", async () => {
+        assert.match(await reviewTerms("what is a larper?", judge({ terms: ["larper"] })), /larper/);
+        assert.equal(await reviewTerms("hello", judge({ terms: ["larper"] })), null);
+        assert.equal(await reviewTerms("larper", null), null);
     });
 });
 

@@ -8,7 +8,7 @@ import fs from "node:fs";
  * Start of every refusal. A text that carries it quotes the refused numbers, so
  * it never counts as a source for them.
  */
-const REFUSED = "Search not run. The query has";
+export const REFUSED = "Search not run. The query has";
 
 /**
  * Lists the numbers of a text in one plain form, so that "4 mil", "4k" and
@@ -56,7 +56,8 @@ export function refusal(query, known) {
  * Records a refusal when `GIGABRAIN_LOG` names a file.
  *
  * @param {string} query Query that was refused
+ * @param {string} [reason] Message sent to the model
  */
-export function logRefusal(query) {
-    if (process.env.GIGABRAIN_LOG) fs.appendFileSync(process.env.GIGABRAIN_LOG, `${JSON.stringify({ blocked: query })}\n`);
+export function logRefusal(query, reason) {
+    if (process.env.GIGABRAIN_LOG) fs.appendFileSync(process.env.GIGABRAIN_LOG, `${JSON.stringify({ blocked: query, reason })}\n`);
 }

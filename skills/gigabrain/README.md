@@ -2,9 +2,9 @@
 
 # Gigabrain
 
-> Stop searches that carry details you never said
+> Searches and answers without invented data
 
-**Installs a local guard that refuses a web search with a number neither you nor any tool result showed.**
+**Installs a local guard that sends back to the model whatever it made up in a search or in an answer.**
 
 [![Format](https://img.shields.io/badge/format-SKILL.md-green.svg)](#overview)
 [![Node](https://img.shields.io/badge/node-18%2B-blue.svg)](#requirements)
@@ -35,36 +35,43 @@
 
 ## Overview
 
-Asked for a cheap dermatologist, a model often searches "dermatologist up to 150", a ceiling nobody gave, and then filters the results by it. Gigabrain runs before every search and compares the numbers in the query with what you wrote, what tools returned and today's date. A number found in none of them stops the search, and the model is told which one, so it searches again without it.
+Asked for a cheap gym, a model often searches for a brand nobody named, adds a price ceiling, and then writes opening hours no page showed. Gigabrain checks the search before it runs and the answer before you read it, against what you wrote and what the web returned.
 
-The skill drives the [Gigabrain package](../../packages/gigabrain/README.md). The package has adapters for Claude Code, OpenCode, Cline, Kilo Code and Gemini CLI.
+The skill drives the [Gigabrain package](../../packages/gigabrain/README.md).
+
+| Check | When | Needs the judge | Agents |
+|-------|------|-----------------|--------|
+| Numbers in a search query | Before a search runs | No | Claude Code, Gemini CLI, OpenCode, Cline, Kilo Code |
+| Names of places, shops, brands and products in a search query | Before a search runs | Yes | Claude Code, Gemini CLI |
+| Facts and links of the final answer | At the end of a turn that searched | Yes | Claude Code, Gemini CLI |
+| Unfamiliar slang, releases and options | When a message arrives | Yes | Claude Code, Gemini CLI |
+
+The judge is a second model, off until you configure it. With it on, each short message you write, your messages and the web results of a turn that searched, and each final answer of such a turn are sent to the provider of that model. Do not turn it on for work that must not reach that provider.
 
 ```text
-  model wants to search
-          |
-          v
-  numbers in the query  <---  your messages, tool results, today
-          |
-     all known? -- yes --> the search runs
-          |
-          no
-          v
-  refused, with the reason --> the model searches again
+  your message ----> unfamiliar term? ----> the model is told to search it
+        |
+        v
+  search query ----> number or name with no source? ----> refused, search again
+        |
+        v
+  final answer ----> fact or link with no source? ------> written again, once
 ```
 
 | This skill does | This skill does not |
 |-----------------|---------------------|
-| Refuse a search with an unknown number | Catch an invented name, place or brand |
-| Keep the numbers you did give | Check the final answer |
-| Show a dry run before writing | Use a second model or add instructions to the context |
-| Remove only its own entries | Cover agents without an adapter |
+| Refuse a search with an invented number or name | Prove that an answer is true |
+| Send back an answer with a fact no source shows | Check answers of turns without a search |
+| Keep the details you did give | Send anything anywhere without a judge configured |
+| Show a dry run and remove only its own entries | Cover agents without an adapter |
 
 ## Features
 
-- **One rule:** numbers only, with "4 mil", "4k" and "4.000" read as 4000.
+- **Numbers without a model:** "4 mil", "4k" and "4.000" read as 4000.
+- **A judge for the rest:** names, answer facts, links and unfamiliar terms, with fallback models.
 - **Project scope by default:** user scope needs an explicit request.
 - **Dry run and backups:** every settings file is backed up before a change.
-- **Fails open:** an internal error never blocks the agent.
+- **Fails open:** an internal error or a silent judge never blocks the agent.
 
 ## Requirements
 
@@ -163,11 +170,12 @@ node packages/gigabrain/bin/gigabrain.mjs test "<query>" --said "<what the user 
 | `install` | Refresh the shared copy and add the hook or plugin entry | `--agent`, `--scope`, `--dest`, `--dry-run` |
 | `uninstall` | Remove only Gigabrain entries | `--agent`, `--scope`, `--dest`, `--dry-run` |
 | `status` | Show what is installed | `--agent`, `--scope`, `--dest` |
-| `test` | Print `allowed` or the refusal for one query | `--said` |
+| `test` | Print `allowed` or the number refusal for one query | `--said` |
+| `judge` | Turn the second model on or off | `--model`, `--opencode`, `--url`, `--key-env`, `--off` |
 
 ## Output
 
-A refused search returns this to the model:
+A refused search returns a message like this to the model:
 
 ```text
 Search not run. The query has 150, which the user never said and no result showed. Search again without it.
@@ -175,8 +183,8 @@ Search not run. The query has 150, which the user never said and no result showe
 
 | Section | Contents |
 |---------|----------|
-| Refused numbers | The numbers with no source |
-| Instruction | Search again without them |
+| Refused details | The numbers, names, facts or links with no source |
+| Instruction | Search again, or write the answer again |
 
 ## Troubleshooting
 
@@ -196,12 +204,13 @@ The guard reads digits, "mil" and "k". A number written out in words is not read
 
 ## Limitations
 
-- Numbers only; invented names, places and brands pass.
-- A number written out in words passes, including one a model rewrites after a refusal.
-- A real number used the wrong way passes, since appearing anywhere is enough.
-- Only tools whose name contains `search` and that take a `query` string are checked.
-- Cline and Kilo Code refused a search in a smoke test and were not measured.
-- Claude Code and Gemini CLI were measured with a search tool from an MCP server, not with their built-in web search.
+- A source can be wrong, and a real value used the wrong way passes.
+- The judge is a model: it can miss an invention or flag a sound statement.
+- An answer is checked only after a turn that searched, and revised once.
+- A number written out in words passes the query check.
+- OpenCode, Cline and Kilo Code only get the number check on search queries.
+- The judge adds one call per message, per search and per searched answer, and made test runs about four times slower.
+- A better final answer has not been measured: the number check on searches is the only part with a measured gain.
 
 ## License
 

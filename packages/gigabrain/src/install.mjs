@@ -16,11 +16,11 @@ const HOOKS = {
         file: [".claude", "settings.json"],
         // The hook command holds a machine path, so a project install stays out of git.
         projectFile: [".claude", "settings.local.json"],
-        events: { UserPromptSubmit: null, PreToolUse: "WebSearch|mcp__.*search.*", PostToolUse: null, SessionEnd: null }
+        events: { UserPromptSubmit: null, PreToolUse: "WebSearch|mcp__.*search.*", PostToolUse: null, Stop: null, SessionEnd: null }
     },
     gemini: {
         file: [".gemini", "settings.json"],
-        events: { BeforeAgent: null, BeforeTool: null, AfterTool: null, SessionEnd: null }
+        events: { BeforeAgent: null, BeforeTool: null, AfterTool: null, AfterAgent: null, SessionEnd: null }
     }
 };
 

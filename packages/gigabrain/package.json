@@ -2,7 +2,7 @@
     "name": "@gti-skills/gigabrain",
     "version": "0.1.0",
     "private": true,
-    "description": "Refuses a web search that carries a number the user never said and no tool returned.",
+    "description": "Makes agents search and answer without inventing what no source shows.",
     "repository": {
         "type": "git",
         "url": "https://github.com/gtihq/ai-skills.git"
