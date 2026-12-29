@@ -141,6 +141,15 @@ export const CREDENTIALS = [
     { name: "github", re: /\b(?:ghp_|github_pat_|gho_)[0-9a-zA-Z_]{20,}\b/gi },
     { name: "slack", re: /\bxox[abpr]-[0-9a-zA-Z-]{10,}\b/gi },
     { name: "google", re: /\bAIza[0-9A-Za-z_-]{30,}\b/g },
+    { name: "experiential-labs", re: /\bxpl_[0-9a-f]{32,}\b/gi },
+
+    // Vendor keys shaped as a short lowercase prefix, an underscore and a long hex body, for issuers with no
+    // pattern above. A bare git SHA has no prefix, and the prefixes listed in the lookahead name hashes and
+    // ids that are not secrets, so neither matches.
+    {
+        name: "prefixed-hex-token",
+        re: /\b(?!(?:sha\d*|md5|commit|hash|digest|cache|etag|build|run|id|uuid|file|blob|tree|object|tx|block)_)[a-z]{2,10}_[0-9a-f]{40,}\b/g
+    },
     { name: "private-key", re: /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----/g },
     {
         name: "url-password",

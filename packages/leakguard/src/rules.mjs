@@ -50,7 +50,8 @@ const ISSUER_HOSTS = {
     google: ["googleapis.com"],
     slack: ["slack.com"],
     cloudflare: ["cloudflare.com"],
-    pluggy: ["pluggy.ai"]
+    pluggy: ["pluggy.ai"],
+    "experiential-labs": ["experientiallabs.ai"]
 };
 
 function hostMatches(host, entry) {
