@@ -200,6 +200,7 @@ Current skills:
 | `frontend-design-review` | Frontend Design Review |
 | `web-performance-audit` | Web Performance Audit |
 | `x-research` | X Research |
+| `free-ai-provider-hunt` | Free AI Provider Hunt |
 | `weight-space-programming` | Weight Space Programming |
 | `improve-codebase-architecture` | Improve Codebase Architecture |
 | `security-audit` | Security Audit |

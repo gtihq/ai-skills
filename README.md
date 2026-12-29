@@ -76,6 +76,7 @@ GTI AI Skills is the collection the [Gio Technology Investments (GTI)](https://g
 | **SEO Growth** | coding, research | Runs agency-style SEO inside the codebase: a live technical check (robots.txt, sitemap, soft 404s, redirects, canonicals, schema, and what Googlebot and AI crawlers actually receive), on-page fixes, Search Console mining for long questions, page-2 queries, and low CTR, buyer pages (comparison, alternatives, FAQ, clusters), and AI search visibility. | Python 3.8+ | [README](skills/seo-growth/README.md) |
 | **Security Audit** | coding | Defensive, source-first security review in three modes (guidance, diff review, full audit) that maps trust boundaries into a coverage ledger, hunts with isolated agents, has fresh agents try to disprove every candidate, and writes validated findings, reports, and SARIF. Adapted from Cloudflare's skill. | Node 18+, Git; a sandbox to run target code | [README](skills/security-audit/README.md) |
 | **X Research** | research, social | Researches X (Twitter) through a free, browser-based MCP server with a call budget, typed errors, and a web search fallback that the answer discloses. | Python 3.10+, Playwright Chromium, twitter MCP, X account | [README](skills/x-research/README.md) |
+| **Free AI Provider Hunt** | research, social, infra | Searches X/Twitter and public Reddit for free and temporary AI API providers, validates quotas, expiry, and signup requirements, triages candidates, prepares Bifrost/Vault integration, and clears all X search and viewing history when a logged-in account is used. | Web search or browser; optional twitter MCP | [README](skills/free-ai-provider-hunt/README.md) |
 | **LLM Fine Tuning** | coding, research | Plans, runs, and ships LoRA fine-tunes on any platform: decides whether to fine-tune at all, checks and splits chat rows with exact token counts, picks an adapter that merges exactly, waits for approval before spending, probes behaviour on every checkpoint, verifies merges token by token, and evaluates against the base on the same harness. Bundles the Inkling 2 Small on Tinker recipe. | Python 3.9+; recipe: Python 3.11+, Tinker key | [README](skills/llm-fine-tuning/README.md) |
 | **Weight Space Programming** | coding, research | Reads, fixes, and writes neural network weights by reasoning about what each layer computes, with no training: infers a checkpoint's task, removes failure directions with minimal edits, and hand-builds small networks, under a forward-pass budget and held-out evaluation. | Python 3.9+, numpy; PyTorch optional | [README](skills/weight-space-programming/README.md) |
 | **Improve Codebase Architecture** | coding | Finds refactors that make a codebase easier to change and test, starting where git history shows the most change, and presents them in an HTML report with before and after diagrams written in everyday coding terms. Adapted from Matt Pocock's skill. | Git, Python 3.8+ | [README](skills/improve-codebase-architecture/README.md) |
@@ -91,10 +92,10 @@ Skills are grouped into packs so you can install a whole area at once. A skill c
 | Pack | Purpose | Skills |
 |------|---------|--------|
 | `coding` | Writing, testing, reviewing, and auditing code | Better Tests, Disk Cleanup, Fast CI, Frontend Design Review, Gestures, Gigabrain, GTI, Improve Codebase Architecture, Infra Expert, Leak Guard, LLM Fine Tuning, Maestro, Maestro Council, Maestro Plan, Maestro Review, Maestro Simple, Maestro Teach, Maestro Team, Security Audit, SEO Growth, Skill Distill, Unslop Interface, Untangle Codebase, Video to Skill, Web Performance Audit, Weight Space Programming |
-| `infra` | Infrastructure as code, cloud accounts, and observability as code | Fast CI, Infra Expert, Leak Guard |
+| `infra` | Infrastructure as code, cloud accounts, and observability as code | Fast CI, Free AI Provider Hunt, Infra Expert, Leak Guard |
 | `design` | Interface design, design reviews, and UX | Frontend Design Review, Gestures, Unslop Interface, UX Psychology Review |
-| `research` | Finding, collecting, and summarizing information from the web, video, and social media | Gigabrain, LLM Fine Tuning, SEO Growth, Video to Markdown, Weight Space Programming, X Research |
-| `social` | Social media research, monitoring, and content | Video Editor, X Research |
+| `research` | Finding, collecting, and summarizing information from the web, video, and social media | Free AI Provider Hunt, Gigabrain, LLM Fine Tuning, SEO Growth, Video to Markdown, Weight Space Programming, X Research |
+| `social` | Social media research, monitoring, and content | Free AI Provider Hunt, Video Editor, X Research |
 | `art` | Graphic design, illustration, and visual artwork | Art Director, Video Editor |
 | `personal` | Personal productivity, notes, and everyday tasks | Disk Cleanup, GTI, Maestro, Maestro Council, Maestro Plan, Maestro Review, Maestro Simple, Maestro Teach, Maestro Team |
 
@@ -266,6 +267,7 @@ Notes:
 | Leak Guard | 18+ | No | No | None; the guard and the history scanner are local and read only |
 | SEO Growth | No | 3.8+ | No | Target site for the live check |
 | X Research | No | 3.10+ (MCP server) | No | x.com; FxTwitter API; web search for the fallback |
+| Free AI Provider Hunt | No | 3.10+ optional (twitter MCP) | No | X/Twitter, Reddit, provider official pages |
 | LLM Fine Tuning | No | 3.9+; recipe 3.11+ with tinker-cookbook | No | Inference endpoint for probes; recipe: Tinker, Hugging Face, optional W&B and Modal |
 | Weight Space Programming | No | 3.9+ with numpy; PyTorch optional | No | No |
 | Improve Codebase Architecture | No | 3.8+ | No | Mermaid from jsDelivr when viewing the report |
@@ -411,6 +413,7 @@ ai-skills/
 │   ├── better-tests/
 │   ├── disk-cleanup/
 │   ├── fast-ci/
+?   ??? free-ai-provider-hunt/
 │   ├── frontend-design-review/
 │   ├── gestures/
 │   ├── gti/

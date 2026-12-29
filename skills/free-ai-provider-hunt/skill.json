@@ -1,0 +1,12 @@
+{
+    "id": "free-ai-provider-hunt",
+    "displayName": "Free AI Provider Hunt",
+    "packs": [
+        "research",
+        "social",
+        "infra"
+    ],
+    "harnessNotes": {
+        "*": "This skill uses web search and public Reddit routes by default. When it uses the twitter MCP server from the gtihq/ai-mcps repository, follow the X history cleanup gate before finishing."
+    }
+}
