@@ -14,6 +14,7 @@ All families below load from Bunny Fonts: `@import url("https://fonts.bunny.net/
 | Geometric caps | Montserrat 600, Plus Jakarta Sans 700 | Spaced titles, labels, events |
 | Drip and horror | Creepster, Nosifer, Eater | Halloween, horror, edgy streetwear |
 | Brush and marker | Permanent Marker, Sedgwick Ave Display, Rubik Dirt | Sports, street, energy, hand-made marks |
+| Pixel and game | Jersey 10, Pixelify Sans, Silkscreen, Press Start 2P | Video games, old phones, early internet |
 | Script | Great Vibes, Sacramento, Yellowtail, Pinyon Script | Overlays, names, emotional words |
 | Editorial serif | Fraunces, DM Serif Display, Playfair Display | Premium, culture, long quotes |
 | Light italic lead | Plus Jakarta Sans 300 italic, Fraunces 300 italic | Small lead-ins such as "edição" or "especial" |
@@ -55,4 +56,6 @@ A tilted note or sticker line between two elements sits in the middle: the same 
 - **Contrast:** every line meets its background with enough contrast; add a scrim or shadow instead of shrinking the type.
 - **Accents and diacritics:** check that the chosen family covers the user's language (Portuguese needs á, ã, ç, é, ê, í, ó, õ, ú).
 - **Two voices first:** add a third only for emotion (script, brush, drip), never as a third neutral sans or a monospace label voice.
+- **Use the font as it was drawn:** the headline is live text in an existing family. Do not redraw letters, pixelate or threshold a font that is not a pixel font, or fill letters with hand-made bands, dither, and highlights. One effect from the toolkit is enough. Hand-built lettering is one of the fastest ways to look AI-generated.
+- **Pixel fonts sit on the grid:** set them at a multiple of their native size, so each font pixel matches the pixels of the scene.
 - **Pick the display family for the idea:** a magazine needs a masthead face, a chat window its app font, a street poster a brush. Do not reuse the last art's display family.

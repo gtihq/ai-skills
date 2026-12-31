@@ -1,18 +1,20 @@
 # Photos
 
-Most professional social pieces are photo-led. A real photo, well treated, beats any amount of vector decoration. Art Director never generates images: photos come from the user or from openly licensed sources.
+Most professional social pieces are photo-led. A real photo, well treated, beats any amount of vector decoration. Art Director never generates images: photos come from the user or from free image banks.
 
 ## Getting photos
 
 1. **Ask the user first** for product shots, portraits, logos, or event photos. Use them as given; do not alter people's faces.
-2. **Search openly licensed photos** when the user has none and agrees. Prefer CC0 and public domain.
+2. **Search the free image banks** when the user has none and agrees. One command searches every bank that is ready:
 
    ```bash
-   python3 <skill-dir>/scripts/photos/find_photos.py "smiling woman guitar" --license cc0 --limit 12
-   python3 <skill-dir>/scripts/photos/find_photos.py "smiling woman guitar" --license cc0 --limit 12 --download <scope.root>/downloads/photos
+   python3 <skill-dir>/scripts/photos/find_photos.py "smiling woman guitar" --aspect tall
+   python3 <skill-dir>/scripts/photos/find_photos.py "fireworks" --type illustration
+   python3 <skill-dir>/scripts/photos/find_photos.py "party popper" --type icon
+   python3 <skill-dir>/scripts/photos/find_photos.py "smiling woman guitar" --download <scope.root>/downloads/photos
    ```
 
-   The first command prints candidates as JSON. The second also downloads them and writes `credits.json` with creator, source, and license. Open the thumbnails, pick, and record every photo you use in `assets.json` inside `scope.stateDir`. `scope.root` comes from the `init` or `status` JSON and sits under `~/.gti/artdirector/`, so nothing lands in the user's project.
+   The command prints candidates as JSON. With `--download` it also saves them and writes `credits.json` with creator, source, and license. Look at the pictures, pick, and record every one you use in `assets.json` inside `scope.stateDir`. `scope.root` comes from the `init` or `status` JSON and sits under `~/.gti/artdirector/`, so nothing lands in the user's project.
 3. **Remove the background** when the composition needs a cutout. This runs a local segmentation model, not a generative one:
 
    ```bash
@@ -22,6 +24,36 @@ Most professional social pieces are photo-led. A real photo, well treated, beats
    It writes `portrait-cutout.png` next to the source, trimmed to the subject. The first run downloads the model (about 170 MB); tell the user before running it. `--model birefnet-portrait` gives cleaner hair edges and downloads about 1 GB.
 
 Put photos inside the project (next to the artwork or in its `assets/` folder) and reference them with relative paths. The studio and the exporter resolve relative paths from the artwork folder.
+
+## Image banks
+
+| Bank | Types | Needs | Credit in the caption |
+|------|-------|-------|-----------------------|
+| `wikimedia` (Wikimedia Commons) | Photo, illustration (SVG) | Nothing | Only with `--license by` or `by-sa` |
+| `openverse` (Flickr, StockSnap, Rawpixel, NASA, museums) | Photo, illustration | Nothing, but only about 10 searches a day | Only with `--license by` or `by-sa` |
+| `cleveland` (Cleveland Museum of Art) | Illustration: paintings, prints, objects | Nothing | No |
+| `iconify` (open-source icon and emoji sets) | Icon (SVG) | Nothing | When `creditRequired` is true |
+| `pexels` | Photo | Free key in `PEXELS_API_KEY` | No |
+| `unsplash` | Photo | Free key in `UNSPLASH_ACCESS_KEY` | No |
+| `pixabay` | Photo, illustration | Free key in `PIXABAY_API_KEY` | No |
+| `freepik` (its API is now called Magnific) | Photo, illustration (vectors in a zip) | Key in `FREEPIK_API_KEY`, sold with a paid plan or credits | Yes, unless the user's paid plan removes it |
+
+- **Read `creditRequired`:** when it is true, give the user the `credit` line for the caption at hand-over.
+- **Missing keys are the user's step.** The script skips the bank and prints the page that issues the key. Tell the user once which banks are off and what each would add. Never create the account, ask for the key in the chat, or write it to a file: the user sets the environment variable and restarts the agent.
+- **Pick by hand:** for a bank without a key, the script also prints its public search page. These free banks have no public API, so offer their pages when the search finds nothing good: [Burst](https://www.shopify.com/stock-photos), [StockSnap](https://stocksnap.io/) (CC0), and [Gratisography](https://gratisography.com/). The user downloads the picture and gives you the file. Do not script these sites.
+- **Search like a designer:** use short English subjects ("sparkler hand night"), then try a synonym, a wider subject, and another type before you decide that nothing fits.
+- **Avoid AI pictures:** the search leaves out the ones Pixabay and Freepik mark as AI. Reject any other candidate with garbled text, melted hands, or a plastic finish.
+
+## Photo collage
+
+When there is no single photo that carries the idea, build the picture from several real ones:
+
+1. Search for each subject on its own (the person or character, the object, the background) and prefer sharp photos where the whole subject is visible.
+2. Cut each subject out with `remove_background.py`. Look at every cutout at full size: clean leftover background, holes, and cut-off ears, hands, or tails, or pick another photo.
+3. Compose in planes: a photo or paper background, one large subject as the hero, smaller supporting cutouts, and type that passes behind or in front of them.
+4. Make the pieces belong together: one light direction, one grade, one shadow style, and one edge style (`fx-cutout` or `fx-sticker`) for every cutout.
+
+Do not redraw, repaint, or complete a subject. Keep the piece clearly a collage, never a fake photo of a real person at a place or an event where they were not.
 
 ## Treatments
 

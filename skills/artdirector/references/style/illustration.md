@@ -2,10 +2,19 @@
 
 Drawn objects and characters are where agent-made artwork looks cheapest. A wobbly building or a freehand mascot pulls a good layout down to clip-art level. Decide the source of every illustration before you write markup.
 
+A whole scene drawn by code has the same problem at a larger size: skylines, landscapes, fireworks, and pixel art made by script read as generated art, however much work went into them. Take the scene from an image bank instead.
+
+| Coded part | Allowed |
+|------------|---------|
+| A small accent: a sticker, a divider, a sparkle, a cursor, a pixel icon next to real pictures | Yes |
+| One simple object that follows the construction rules below | Yes |
+| The full background as pixel art, a drawn landscape, a skyline, or particles | No |
+| The whole piece in one coded style, such as an all-pixel-art poster | No, even when the user likes the retro theme: use a real photo of something from that era |
+
 ## Choose the source, in this order
 
 1. **The user's own asset.** A mascot, character, logo, or product photo belongs to the brand. Ask for the file. Never redraw a brand mascot from memory or from a description.
-2. **A licensed vector or photo.** Search openly licensed sets that fit the theme: Fluent Emoji (MIT), Noto Emoji (Apache 2.0), OpenMoji (CC BY-SA 4.0, credit required), Twemoji graphics (CC BY 4.0, credit required), OpenClipArt and Wikimedia Commons public-domain files, Tabler or Lucide for icons, or a photo through [photo.md](photo.md). Download, inline, recolor to the palette, and record source and license in `assets.json` inside `scope.stateDir`.
+2. **A licensed vector or photo.** Run `find_photos.py` with `--type illustration`, `icon`, or `photo` (see [photo.md](photo.md)), or search openly licensed sets that fit the theme: Fluent Emoji (MIT), Noto Emoji (Apache 2.0), OpenMoji (CC BY-SA 4.0, credit required), Twemoji graphics (CC BY 4.0, credit required), OpenClipArt and Wikimedia Commons public-domain files, Tabler or Lucide for icons, or a photo through [photo.md](photo.md). Download, inline, recolor to the palette, and record source and license in `assets.json` inside `scope.stateDir`.
 3. **Type as the image.** A monumental word, a symbol glyph, or a big "?" often carries a teaser better than a drawing. See [typography.md](typography.md).
 4. **A geometric object you construct.** Only simple objects: buildings, boxes, tickets, cards, signs, phones, calendars, arrows, badges. Follow the construction rules below.
 
@@ -37,6 +46,7 @@ For spoilers, reveals, and countdowns, the hidden part is a designed element.
 
 ## Self-check
 
+- [ ] Did you search the image banks before drawing anything, and are the background and the scene real pictures, with code used only for small details?
 - [ ] Was every character or mascot supplied by the user or taken from a licensed set?
 - [ ] Are repeated parts aligned on one grid, with identical gaps?
 - [ ] Does the object stand on something, with no flat band under it?

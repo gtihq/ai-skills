@@ -79,7 +79,7 @@ The language model writes HTML. The browser paints it. There is no DALL-E, Midjo
 | Keep brand tokens, brief, direction, variants, and history in one project | Call image-generation APIs |
 | Serve a token-gated localhost studio with a gallery grouped by art with accept and reject, a preview with element comments and export, a shared mood board, and the user's guidelines | Run a language model. The agent applies the prompt the user pastes. |
 | Teach a professional visual bar: style guides, an effects toolkit, and photo treatments | Ship finished designs to copy. References set the level, never the layout |
-| Find openly licensed photos and remove backgrounds with a local model | Generate or alter images |
+| Search free image banks and remove backgrounds with a local model | Generate or alter images |
 | Export PNG, JPEG, PDF, HTML, and SVG for compositions with an SVG root | Reconstruct SVG from HTML-only artboards |
 | Install one skill into ten coding agents with a single command | Bind to any interface other than `127.0.0.1` |
 
@@ -88,7 +88,7 @@ The language model writes HTML. The browser paints it. There is no DALL-E, Midjo
 - **Rendered directions:** ten visual directions shown as real previews, not adjective lists
 - **Visual style guide:** principles, composition structures, type voices, photo treatments, textures, and ornaments for professional social-media design, plus originality rules
 - **Effects toolkit:** grain, paper, smoke, duotone, scrims, halftone, cutout shadows, 3D and glossy type, echo stacks, brush edges, ornaments, icons, and line fitting, included with `{{> effect}}`
-- **Photo pipeline:** search CC0 photos with credits and cut out subjects locally; local images work in the studio, the audit, and every export
+- **Image banks:** one command searches Wikimedia Commons, Openverse, the Cleveland Museum of Art, and Iconify with no key, plus Pexels, Unsplash, Pixabay, and Freepik when you set one, and saves the credits; subjects are cut out locally; local images work in the studio, the audit, and every export
 - **Templates for repeatable formats:** infographic, data visual, and carousel slide, filled from the brief or a tokens file
 - **Gallery grouped by art:** every art requested in the same chat keeps its own group, newest first; each variant shows at its real ratio with Accept, Reject, Pin, and Copy; rejected variants move to a Rejected area and can be restored
 - **Mood board:** images (upload, drop, or paste), colors, notes, and pinned variants shared by every art in the chat; the agent reads it before each new piece
@@ -116,7 +116,7 @@ The language model writes HTML. The browser paints it. There is no DALL-E, Midjo
 | Chromium | Matched to Playwright | Browser that renders the artwork | No, run `npx playwright install chromium` |
 | [ClickClick](https://github.com/mintyPT/clickclick) | 0.1.3 | PNG/JPEG production renderer | Yes, by `npm install` |
 | Network access | At render time | Fonts load from Bunny Fonts | No |
-| Python | 3.8+ | Optional: photo search and background removal scripts | No |
+| Python | 3.8+ | Optional: image bank search and background removal scripts | No |
 | [rembg](https://github.com/danielgatis/rembg) | Latest | Optional: local background removal | Yes, with `remove_background.py --install` |
 
 | Platform | CLI wrapper used by the skill |
@@ -302,19 +302,37 @@ Refinement commands return guidance, quality rules, and techniques that the agen
 Run with `python3` on macOS and Linux, or `python` on Windows.
 
 ```bash
-python3 skills/artdirector/scripts/photos/find_photos.py "red sneakers" --license cc0 --limit 12 --download ~/.gti/artdirector/photos
+python3 skills/artdirector/scripts/photos/find_photos.py "red sneakers" --aspect tall --download ~/.gti/artdirector/photos
+python3 skills/artdirector/scripts/photos/find_photos.py "fireworks" --type illustration
+python3 skills/artdirector/scripts/photos/find_photos.py --list-banks
 ```
 
 | Argument | Default | Description |
 |----------|---------|-------------|
-| `query` | Required | What the photo should show, in English for best results |
-| `--license` | `cc0` | Comma separated: `cc0`, `pdm`, `by`, `by-sa` |
-| `--limit` | `12` | Number of results, 1 to 50 |
+| `query` | Required | What the picture should show, in English for best results |
+| `--bank` | `all` | Comma separated bank names from the table below |
+| `--type` | `photo` | `photo`, `illustration`, or `icon` |
+| `--license` | `cc0,pdm` | For `wikimedia` and `openverse`, comma separated: `cc0`, `pdm`, `by`, `by-sa` |
+| `--limit` | `8` | Results per bank, 1 to 50 |
 | `--aspect` | Any | `tall`, `wide`, or `square` |
-| `--source` | Any | One provider, for example `stocksnap` or `wikimedia` |
+| `--source` | Any | One provider inside `openverse`, for example `stocksnap` or `flickr` |
 | `--download` | Off | Folder that receives the images and `credits.json` |
+| `--list-banks` | Off | Show every bank, its types, and whether it is ready |
 
-Prints the candidates as JSON (title, creator, license, source page, image URL, size) from [Openverse](https://openverse.org/). Exit code `2` means nothing matched.
+Prints the candidates as JSON (bank, title, creator, license, credit line, source page, image URL, size). Exit code `2` means nothing matched, and `1` means no bank could be searched. Results are kept for 24 hours in `~/.gti/artdirector/cache/photos`.
+
+| Bank | Types | Environment variable | Where the key comes from |
+|------|-------|----------------------|--------------------------|
+| `wikimedia` | Photo, illustration | None | No key |
+| `openverse` | Photo, illustration | None | No key |
+| `cleveland` | Illustration | None | No key |
+| `iconify` | Icon | None | No key |
+| `pexels` | Photo | `PEXELS_API_KEY` | [Pexels API](https://www.pexels.com/api/), free |
+| `unsplash` | Photo | `UNSPLASH_ACCESS_KEY` | [Unsplash Developers](https://unsplash.com/developers), free |
+| `pixabay` | Photo, illustration | `PIXABAY_API_KEY` | [Pixabay API](https://pixabay.com/api/docs/), free |
+| `freepik` | Photo, illustration | `FREEPIK_API_KEY` | [Magnific API keys](https://www.magnific.com/user/organization/api-keys), paid plan or credits |
+
+A bank without its key is skipped, with a note that gives the page for the key and the bank's public search page.
 
 ```bash
 python3 skills/artdirector/scripts/photos/remove_background.py ~/.gti/artdirector/photos/01-red-sneakers.jpg --install
@@ -480,6 +498,21 @@ The image path does not resolve from the artwork folder. Use a path relative to 
 </details>
 
 <details>
+<summary><strong>The search says "Skipped pexels: set PEXELS_API_KEY"</strong></summary>
+
+The bank needs a key that is not in the environment. Create it on the page shown in the note, set the variable, and restart the coding agent:
+
+```bash
+export PEXELS_API_KEY="<your key>"
+```
+
+```powershell
+[Environment]::SetEnvironmentVariable("PEXELS_API_KEY", "<your key>", "User")
+```
+
+</details>
+
+<details>
 <summary><strong><code>remove_background.py</code> says rembg is not installed</strong></summary>
 
 The optional background removal library is missing. Rerun with `--install`, or install it yourself:
@@ -496,6 +529,7 @@ python3 -m pip install "rembg[cpu]"
 - **SVG export:** Playwright serializes an SVG root when the composition has one. HTML-only artboards export as PNG, JPEG, PDF, or HTML.
 - **ClickClick coverage:** ClickClick handles PNG and JPEG. PDF, live overlay, and audit stay on Playwright.
 - **Network fonts:** offline renders fall back to system fonts unless `@font-face` files are added locally.
+- **Image bank limits:** Wikimedia Commons is often busy, so a search can take up to 30 seconds and may still fail; Openverse allows about 10 searches a day without registration, Unsplash 50 an hour in demo mode, and standard Pixabay keys return files up to 1280 px.
 - **Photo resolution:** cutouts and photos smaller than the area they fill look soft; prefer sources at least as large as the board.
 - **Mood board images:** PNG, JPEG, GIF, WebP, SVG, and AVIF up to 15 MB each. Web links are not fetched; save the image first.
 - **One studio per chat:** arts from different chats never share a studio or a mood board.
@@ -516,6 +550,10 @@ Art Director adapts ideas and techniques from these projects. No source or binar
 | [Bunny Fonts](https://fonts.bunny.net/) | SIL OFL 1.1 families | Web fonts at render time |
 | [rembg](https://github.com/danielgatis/rembg) | MIT | Optional local background removal, installed on request |
 | [Openverse](https://openverse.org/) | API terms, per-photo licenses | Openly licensed photo search |
+| [Wikimedia Commons](https://commons.wikimedia.org/) | Per-file licenses | Photo and drawing search |
+| [Cleveland Museum of Art Open Access](https://www.clevelandart.org/open-access) | CC0 | Artwork search |
+| [Iconify](https://iconify.design/) | Per-set licenses | Icon and emoji search |
+| [Pexels](https://www.pexels.com/license/), [Unsplash](https://unsplash.com/license), [Pixabay](https://pixabay.com/service/license-summary/), [Freepik](https://www.magnific.com/legal/terms-of-use) | Each bank's own license | Optional photo and illustration search with the user's key |
 
 ## License
 

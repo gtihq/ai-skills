@@ -50,4 +50,8 @@ Publicly reachable files are not treated as public domain. User-supplied images 
 - rembg - MIT. https://github.com/danielgatis/rembg
   Installed on request by `skills/artdirector/scripts/photos/remove_background.py` for local background removal. Its segmentation models download on first use under their own licenses. Not bundled.
 - Openverse - https://openverse.org/
-  Searched by `skills/artdirector/scripts/photos/find_photos.py`. Each photo keeps its own license; the script records creator, source, and license in `credits.json`.
+  Wikimedia Commons - https://commons.wikimedia.org/
+  Cleveland Museum of Art Open Access - https://www.clevelandart.org/open-access
+  Iconify - https://iconify.design/
+  Pexels, Unsplash, Pixabay, and Freepik, only with the user's own key.
+  Searched by `skills/artdirector/scripts/photos/find_photos.py`. Each picture keeps its own license; the script records creator, source, and license in `credits.json`. No picture is bundled.
