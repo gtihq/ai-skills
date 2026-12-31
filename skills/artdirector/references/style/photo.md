@@ -15,7 +15,7 @@ Most professional social pieces are photo-led. A real photo, well treated, beats
    ```
 
    The command prints candidates as JSON. With `--download` it also saves them and writes `credits.json` with creator, source, and license. Look at the pictures, pick, and record every one you use in `assets.json` inside `scope.stateDir`. `scope.root` comes from the `init` or `status` JSON and sits under `~/.gti/artdirector/`, so nothing lands in the user's project.
-3. **Remove the background** when the composition needs a cutout. This runs a local segmentation model, not a generative one:
+3. **Remove the background** when the composition needs a cutout. Trace the outline yourself first (see Photo collage below). When the user agrees to an AI tool for the cut, this runs a local segmentation model, not a generative one:
 
    ```bash
    python3 <skill-dir>/scripts/photos/remove_background.py <scope.root>/downloads/photos/portrait.jpg --install
@@ -46,12 +46,12 @@ Put photos inside the project (next to the artwork or in its `assets/` folder) a
 
 ## Photo collage
 
-Taking public-domain photos, cutting the subjects out cleanly, and arranging them like a Photoshop collage is allowed and encouraged for professional work. It is not generative: every pixel of the subject comes from a real photo, and you do the cutting. This includes photos of people in costume, such as fursuits and other furry photos, cosplay, and mascots, as long as the license is CC0 or public domain. For an event or a community, prefer photos of what its audience does and wears over generic party pictures.
+Taking public-domain photos, cutting the subjects out cleanly, and arranging them like a Photoshop collage is allowed for professional work. It is one option, not the default: a request for a simple piece calls for one real photo and type, and a suggestion from the user about what is allowed is not a request to use it in the current piece. It is not generative: every pixel of the subject comes from a real photo, and you do the cutting. This includes photos of people in costume, such as fursuits and other furry photos, cosplay, and mascots, as long as the license is CC0 or public domain. For an event or a community, prefer photos of what its audience does and wears over generic party pictures.
 
 Build the picture from real photos:
 
 1. Search for each subject on its own (the person or character, the object, the background) and prefer sharp photos where the whole subject is visible.
-2. Cut each subject out with `remove_background.py`. Look at every cutout at full size: clean leftover background, holes, and cut-off ears, hands, or tails, or pick another photo.
+2. Cut each subject out yourself: trace the outline point by point on the photo, then refine the edge. A round or straight object needs only a geometric mask. `remove_background.py` runs a local AI model that only separates the subject; tell the user so and use it only when they agree. Look at every cutout at full size: clean leftover background, holes, and cut-off ears, hands, or tails, or pick another photo.
 3. Compose in planes: a photo or paper background, one large subject as the hero, smaller supporting cutouts, and type that passes behind or in front of them.
 4. Make the pieces belong together: one light direction, one grade, one shadow style, and one edge style (`fx-cutout` or `fx-sticker`) for every cutout.
 
