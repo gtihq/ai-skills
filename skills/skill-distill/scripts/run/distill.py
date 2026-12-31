@@ -128,12 +128,15 @@ def last_iter(run):
 def parse_student(spec):
     """harness:model. harness is an id from scripts/agent/harnesses.json, or script:<path> (or a .sh path)."""
     if spec.startswith("script:"):
-        path, _, model = spec[len("script:"):].partition(":")
-        harness = "script:" + str(Path(path).expanduser().resolve())
-    else:
-        harness, _, model = spec.partition(":")
-        if harness.endswith(".sh") or os.sep in harness or "/" in harness:
-            harness = "script:" + str(Path(harness).expanduser().resolve())
+        spec = spec[len("script:"):]
+    # Split on the last colon. A Windows drive letter is part of the path, not a separator:
+    # "C:\adapters\fake.sh:m1" must not split at the drive colon.
+    harness, sep, model = spec.rpartition(":")
+    if not sep or (len(harness) == 1 and harness.isalpha()):
+        # No colon (bare harness id), or the colon was a drive letter (path without a model).
+        harness, model = spec, ""
+    if harness.endswith(".sh") or os.sep in harness or "/" in harness:
+        harness = "script:" + str(Path(harness).expanduser().resolve())
     sys.path.insert(0, str(AGENT))
     try:
         import agent_run
