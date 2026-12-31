@@ -61,6 +61,11 @@ def gti_dir(skill, *parts):
     return folder
 
 
+def bash_path(path):
+    """A path bash accepts: backslashes are escapes in bash, forward slashes work on every platform."""
+    return str(path).replace("\\", "/") if os.name == "nt" else str(path)
+
+
 def owner_skill():
     """The skill this copy is installed in (<skill>/scripts/agent/), for default output folders."""
     skill_dir = HERE.parent.parent
@@ -344,10 +349,15 @@ def run_session(a, mode):
     if "script" in spec:
         if mode == "resume":
             raise SystemExit("an adapter script cannot resume a session")
-        binary, session, dropped = "bash", None, []
-        argv = ["bash", spec["script"]]
-        env.update({"WORKSPACE": str(cwd), "PROMPT_FILE": str(prompt_file), "MODEL": a.model or "",
-                    "TRACE_DIR": str(trace_dir), "EXTRA_ARGS": a.extra_args or "", "STUDENT_ARGS": a.extra_args or ""})
+        # Resolve bash by full path: on Windows a bare "bash" goes through CreateProcess,
+        # which searches System32 before PATH and finds the WSL launcher, which cannot see
+        # Windows file paths. shutil.which returns the real bash from PATH (e.g. Git bash).
+        bash = shutil.which("bash") or "bash"
+        binary, session, dropped = bash, None, []
+        # bash on Windows cannot open backslash paths, so hand it forward-slash ones.
+        argv = [bash, bash_path(spec["script"])]
+        env.update({"WORKSPACE": bash_path(cwd), "PROMPT_FILE": bash_path(prompt_file), "MODEL": a.model or "",
+                    "TRACE_DIR": bash_path(trace_dir), "EXTRA_ARGS": a.extra_args or "", "STUDENT_ARGS": a.extra_args or ""})
         record = argv
     else:
         binary = find_bin(spec)

@@ -7,6 +7,7 @@ the runner builds and what it does with the output, without calling any model.
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,7 @@ RUNNER = Path(__file__).resolve().parent.parent / "scripts" / "agent" / "agent_r
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys, time
 from pathlib import Path
-name = Path(sys.argv[0]).name
+name = os.environ.get("FAKE_NAME") or Path(sys.argv[0]).name
 args = sys.argv[1:]
 if args and args[-1] == "--help" or args == ["exec", "--help"] or args == ["run", "--help"]:
     print(os.environ.get("FAKE_HELP", "--dangerously-skip-permissions --safe-mode --auto --dangerously-bypass-approvals-and-sandbox --ignore-user-config --ignore-rules --no-skills --force"))
@@ -51,15 +52,25 @@ class AgentRunTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="agent run "))
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
+        (self.bin / "fake.py").write_text(FAKE)
+        # On Windows an extension-less script is invisible to shutil.which, so each fake
+        # is a .cmd wrapper that names itself through FAKE_NAME.
+        self.suffix = ".cmd" if os.name == "nt" else ""
         for name in ("claude", "codex", "agent", "pi", "opencode"):
-            path = self.bin / name
-            path.write_text(FAKE)
-            path.chmod(0o755)
+            path = self.bin / f"{name}{self.suffix}"
+            if self.suffix:
+                path.write_text(f'@echo off\r\nset "FAKE_NAME={name}"\r\n"{sys.executable}" "%~dp0fake.py" %*\r\n')
+            else:
+                path.write_text(FAKE)
+                path.chmod(0o755)
         self.work = self.tmp / "work dir"
         self.work.mkdir()
         self.log = self.tmp / "calls.jsonl"
-        self.env = {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "FAKE_LOG": str(self.log),
-                    "GTI_HOME": str(self.tmp / "gti")}
+        # Start from a clean FAKE_* slate: inherited FAKE_EXIT, FAKE_SLEEP, or FAKE_HELP
+        # from the machine would change what every fake harness does.
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("FAKE_")}
+        self.env.update({"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "FAKE_LOG": str(self.log),
+                         "GTI_HOME": str(self.tmp / "gti")})
 
     def tearDown(self):
         import shutil
@@ -76,9 +87,11 @@ class AgentRunTest(unittest.TestCase):
         return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
 
     def spawn(self, harness, *extra, env=None, check=True):
-        result = self.tmp / f"{harness}-result.json"
+        # Harness ids like script:<path> contain characters that are illegal in Windows file names.
+        safe = re.sub(r"[^A-Za-z0-9_-]", "_", harness)
+        result = self.tmp / f"{safe}-result.json"
         r = self.run_cli("spawn", "--harness", harness, "--cwd", str(self.work), "--prompt", "Do the task",
-                         "--trace", str(self.tmp / f"{harness}-trace" / "session.jsonl"), "--result", str(result),
+                         "--trace", str(self.tmp / f"{safe}-trace" / "session.jsonl"), "--result", str(result),
                          *extra, env=env, check=check)
         return r, (json.loads(result.read_text()) if result.exists() else None)
 
@@ -194,7 +207,9 @@ class AgentRunTest(unittest.TestCase):
 
     def test_list_shows_installed_harnesses(self):
         rows = {row["id"]: row for row in json.loads(self.run_cli("list", "--json").stdout)}
-        self.assertEqual(rows["claude"]["path"], str(self.bin / "claude"))
+        found = Path(rows["claude"]["path"])
+        self.assertEqual(found.parent, self.bin)
+        self.assertEqual(found.name.lower(), f"claude{self.suffix}")
         self.assertEqual(rows["claude"]["version"], "claude 9.9.9")
         self.assertTrue(rows["claude"]["resume"])
         self.assertFalse(rows["omp"]["resume"])
