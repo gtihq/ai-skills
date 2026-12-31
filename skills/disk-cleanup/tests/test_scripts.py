@@ -387,10 +387,18 @@ class WorktreeTests(unittest.TestCase):
     def age(self, path, days):
         old = time.time() - days * DAY
         gitdir = worktrees.read_gitdir(str(path))
+
+        def touch(p):
+            try:
+                os.utime(p, (old, old), follow_symlinks=False)
+            except NotImplementedError:
+                # Windows has no utime without following symlinks; regular files behave the same either way.
+                os.utime(p, (old, old))
+
         for folder in (path, Path(gitdir)):
             for root, dirs, files in os.walk(folder):
                 for name in dirs + files:
-                    os.utime(os.path.join(root, name), (old, old), follow_symlinks=False)
+                    touch(os.path.join(root, name))
             os.utime(folder, (old, old))
 
     def scan(self):
