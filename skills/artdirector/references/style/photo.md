@@ -46,7 +46,9 @@ Put photos inside the project (next to the artwork or in its `assets/` folder) a
 
 ## Photo collage
 
-When there is no single photo that carries the idea, build the picture from several real ones:
+Taking public-domain photos, cutting the subjects out cleanly, and arranging them like a Photoshop collage is allowed and encouraged for professional work. It is not generative: every pixel of the subject comes from a real photo, and you do the cutting. This includes photos of people in costume, such as fursuits and other furry photos, cosplay, and mascots, as long as the license is CC0 or public domain. For an event or a community, prefer photos of what its audience does and wears over generic party pictures.
+
+Build the picture from real photos:
 
 1. Search for each subject on its own (the person or character, the object, the background) and prefer sharp photos where the whole subject is visible.
 2. Cut each subject out with `remove_background.py`. Look at every cutout at full size: clean leftover background, holes, and cut-off ears, hands, or tails, or pick another photo.
