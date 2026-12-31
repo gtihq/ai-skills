@@ -25,7 +25,8 @@ export function isNativeUiSource(text) {
 }
 
 export function isStringFile(file) {
-    return STRING_EXTENSIONS.some((ext) => file.endsWith(ext)) && STRING_DIR.test(file);
+    // Folder patterns use forward slashes; normalize Windows paths first.
+    return STRING_EXTENSIONS.some((ext) => file.endsWith(ext)) && STRING_DIR.test(file.replaceAll("\\", "/"));
 }
 
 const ENUM_FIELDS = "status|state|visibility|role|kind|type|transport|provider|scope|author_type|subject_type|severity|priority";
@@ -184,7 +185,8 @@ export function scanText(file, text, context = {}) {
     }
 
     // Native checkbox when the project has its own checkbox component.
-    if (context.hasCheckboxComponent && !/checkbox/i.test(file.split("/").pop())) {
+    // The file name check needs forward slashes; Windows paths arrive with backslashes.
+    if (context.hasCheckboxComponent && !/checkbox/i.test(file.replaceAll("\\", "/").split("/").pop())) {
         const re = /<input\b[^>]*type="checkbox"/g;
         while ((m = re.exec(template))) add("native-checkbox", 7, offset(m.index), "Native checkbox: use the project's checkbox component", m[0]);
     }

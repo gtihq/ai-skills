@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { readRequest, scanText } from "../scripts/unslop/rules.mjs";
+import { isStringFile, readRequest, scanText } from "../scripts/unslop/rules.mjs";
 import { checkReport } from "../scripts/unslop/unslop.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -54,6 +54,15 @@ test("the scan finds the detail page tells a class grep misses", () => {
     ]) {
         assert.ok(found.has(rule), `missing ${rule}`);
     }
+});
+
+test("the scan handles Windows paths with backslashes", () => {
+    assert.equal(isStringFile("src\\locales\\en.json"), true);
+    assert.equal(isStringFile("src\\components\\Button.vue"), false);
+    // A "checkbox" folder in the path must not hide the rule for a differently named file.
+    const template = `<template>\n  <input type="checkbox" />\n</template>\n`;
+    const found = rules(scanText("C:\\proj\\src\\checkbox\\Panel.vue", template, { hasCheckboxComponent: true }));
+    assert.ok(found.has("native-checkbox"));
 });
 
 test("the scan stays quiet on a clean screen", () => {

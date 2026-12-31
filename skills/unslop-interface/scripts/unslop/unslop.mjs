@@ -86,6 +86,11 @@ function changedFiles(root, since) {
 // Native apps keep screens in ui/ or panels/ folders, or in files named after the screen.
 const NATIVE_SCREEN = /(^|\/)(ui|gui|panels?|screens?|views?|pages?)\/|(settings|view|page|screen|panel|window)s?\.(rs|slint)$/;
 
+// Relative paths use forward slashes everywhere, including Windows.
+function rel(root, file) {
+    return relative(root, file).replaceAll("\\", "/");
+}
+
 function screenKind(path) {
     if (isStringFile(path)) return "strings";
     if (/\.(rs|slint)$/.test(path)) return NATIVE_SCREEN.test(path) ? "screen" : "component";
@@ -121,7 +126,7 @@ function cmdStart(args) {
         files = walk(root);
         scope = "every UI file in the repository";
     }
-    const screens = [...new Set(files)].sort().map((f) => ({ path: relative(root, f), kind: screenKind(relative(root, f)) }));
+    const screens = [...new Set(files)].sort().map((f) => ({ path: rel(root, f), kind: screenKind(rel(root, f)) }));
     const run = {
         project,
         repo: root,
